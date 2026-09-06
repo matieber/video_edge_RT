@@ -1,7 +1,6 @@
 package com.example.capture_upload_video;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -23,6 +22,7 @@ import android.hardware.camera2.TotalCaptureResult;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.nio.ByteBuffer;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,24 +33,17 @@ import io.flutter.plugin.platform.PlatformView;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.view.ViewOutlineProvider;
-import android.graphics.Outline;
 
 public class NativeCameraView implements PlatformView {
 
-    // --- VARIABLES ESTATICAS PARA MAINACTIVITY ---
     public static boolean isBenchmarking = false;
     public static int framesHardwareTotales = 0;
     public static int framesEnviadosAlBuffer = 0; 
     public static int framesProcesadosStream = 0;
     public static int framesCara = 0;
 
-
-    // Objeto para responderle a Flutter despues del vaciado
     public static MethodChannel.Result pendingResult;
-    
-    // Constante para definir de a cuantos frames tomar del buffer por lote.
-    private static final int TAMANO_LOTE = 5;
+    private static final int TAMANO_LOTE = 25;
 
     private final FrameLayout contenedor;
     private final PreviewView vistaPrevia;
@@ -78,15 +71,14 @@ public class NativeCameraView implements PlatformView {
         contenedor.addView(vistaPrevia);
 
         buffer = new BufferDeFrames();
-        // Pasamos TAMANO_LOTE al pool de detectores
-        pool = new PoolDeDetectores(6, buffer, TAMANO_LOTE); 
+        int cantidadHilos = 4;
+        pool = new PoolDeDetectores(buffer, cantidadHilos); 
 
         ejecutorCamara = Executors.newSingleThreadExecutor();
         iniciarCamara();
     }
 
     private void iniciarCamara() {
-        //se obtiene el proveedor de camara de CameraX de forma asincrona
         ListenableFuture<ProcessCameraProvider> futuroProveedor = ProcessCameraProvider.getInstance(contexto);
 
         futuroProveedor.addListener(() -> {
@@ -98,9 +90,7 @@ public class NativeCameraView implements PlatformView {
                 ImageAnalysis.Builder builderAnalisis = new ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST);
 
-                // API de mas bajo nivel que CameraX para contar los frames.
                 Camera2Interop.Extender ext = new Camera2Interop.Extender(builderAnalisis);
-                // Este callback se ejecuta cada vez que la camara termina de capturar un frame
                 ext.setSessionCaptureCallback(new CameraCaptureSession.CaptureCallback() {
                     @Override
                     public void onCaptureCompleted(@NonNull CameraCaptureSession session,
@@ -121,7 +111,7 @@ public class NativeCameraView implements PlatformView {
                         if (isBenchmarking) {
                             if (esPrimerFrameDelBenchmark) { 
                                 buffer.limpiarTodo();
-                                Log.d("EDGE_BENCH","START_TEST|1 hilo stream - buffering");
+                                Log.d("EDGE_BENCH", "START_TEST|1 consumidor continuo - buffering NV21");
                                 framesHardwareTotales = 0;
                                 framesEnviadosAlBuffer = 0;
                                 framesProcesadosStream = 0;
@@ -129,18 +119,20 @@ public class NativeCameraView implements PlatformView {
                                 pool.iniciar();
                                 esPrimerFrameDelBenchmark = false;
                             }
-                            long inicioAgregadoFrame = System.currentTimeMillis();
+
                             int rotacion = imagenProxy.getImageInfo().getRotationDegrees();
-                            buffer.agregarFrame(new FrameNativo(imagenProxy.toBitmap(), rotacion));
-                            Log.d("EDGE_BENCH","tiempo (millis) de agregado de frame "+ (System.currentTimeMillis() - inicioAgregadoFrame));
+                            int ancho = imagenProxy.getWidth();
+                            int alto = imagenProxy.getHeight();
+
+                            byte[] nv21 = yuv420ToNv21(imagenProxy);
+
+                            buffer.agregarFrame(new FrameNativo(nv21, ancho, alto, rotacion));
                             framesEnviadosAlBuffer++;
                             
-                        } else if (!esPrimerFrameDelBenchmark) { // fin de 30s pero venimos de recibir frames
+                        } else if (!esPrimerFrameDelBenchmark) {
                             esPrimerFrameDelBenchmark = true;
-                            // Aca arranca el vaciado
                             framesProcesadosStream = pool.framesProcesados.get();
                             long inicioVaciado = System.currentTimeMillis();
-                            // Hilo para manejar el vaciado sin bloquear el analizador de imagen o el pool de hilos
                             new Thread(() -> vaciarBufferYResponder(inicioVaciado)).start();
                         }
                         imagenProxy.close();
@@ -157,25 +149,61 @@ public class NativeCameraView implements PlatformView {
         }, ContextCompat.getMainExecutor(contexto));
     }
 
+    private byte[] yuv420ToNv21(ImageProxy imagen) {
+    ImageProxy.PlaneProxy yPlane = imagen.getPlanes()[0];
+    ImageProxy.PlaneProxy uPlane = imagen.getPlanes()[1];
+    ImageProxy.PlaneProxy vPlane = imagen.getPlanes()[2];
+
+    ByteBuffer yBuffer = yPlane.getBuffer();
+    ByteBuffer uBuffer = uPlane.getBuffer();
+    ByteBuffer vBuffer = vPlane.getBuffer();
+
+    int ySize = yBuffer.remaining();
+    int width = imagen.getWidth();
+    int height = imagen.getHeight();
+
+    // Creamos una única lista final para el buffer
+    byte[] nv21 = new byte[ySize + (width * height / 2)];
+
+    // Copiamos el plano de brillo (Y)
+    yBuffer.get(nv21, 0, ySize);
+
+    int vRowStride = vPlane.getRowStride();
+    int vPixelStride = vPlane.getPixelStride();
+    int uRowStride = uPlane.getRowStride();
+    int uPixelStride = uPlane.getPixelStride();
+
+    int pos = ySize;
+    int halfHeight = height / 2;
+    int halfWidth = width / 2;
+
+    // Leemos directo sin crear listas auxiliares intermedias
+    for (int row = 0; row < halfHeight; row++) {
+        int vRowOffset = row * vRowStride;
+        int uRowOffset = row * uRowStride;
+        for (int col = 0; col < halfWidth; col++) {
+            nv21[pos++] = vBuffer.get(vRowOffset + (col * vPixelStride));
+            nv21[pos++] = uBuffer.get(uRowOffset + (col * uPixelStride));
+        }
+    }
+    return nv21;
+}
+
     private void vaciarBufferYResponder(long inicioVaciadoMillis) {
         try {
-            // A medida que el pool vacia, este hilo duerme un tiempo para evitar un busy waiting 
             while (buffer.obtenerTamano() > 0) {
                 Thread.sleep(100);              
             }
-            // Tiempo extra para asegurar que el pool de hilos termine de procesar los ultimos frames
-            Thread.sleep(500);
+            Thread.sleep(300);
 
             pool.detener();
             long finVaciadoMillis = System.currentTimeMillis();
 
-            // Calculamos metricas finales
             float tiempoVaciadoSegundos = (finVaciadoMillis - inicioVaciadoMillis) / 1000f;
             int procesadosTotal = pool.framesProcesados.get();
             int procesadosVaciado = procesadosTotal - framesProcesadosStream;
             int carasTotales = pool.framesCara.get();
 
-            // Armamos el paquete para Dart
             Map<String, Object> stats = new HashMap<>();
             stats.put("hardwareTotales", framesHardwareTotales);
             stats.put("enviadosRAM", framesEnviadosAlBuffer);
@@ -185,12 +213,12 @@ public class NativeCameraView implements PlatformView {
             stats.put("procesadosVaciado", procesadosVaciado);
             stats.put("tiempoVaciado", tiempoVaciadoSegundos);
             
-            Log.d("EDGE_BENCH", "END_TEST|1 hilo stream - buffering|" + framesHardwareTotales + "|" + carasTotales);
-            // Respondemos a Flutter en el hilo principal
+            Log.d("EDGE_BENCH", "END_TEST|1 consumidor NV21|" + framesHardwareTotales + "|" + carasTotales);
+
             if (pendingResult != null) {
                 new Handler(Looper.getMainLooper()).post(() -> {
                     pendingResult.success(stats);
-                    pendingResult = null; // Limpiamos
+                    pendingResult = null;
                 });
             }
 

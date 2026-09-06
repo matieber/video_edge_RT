@@ -1,6 +1,5 @@
-package com.example.capture_upload_video;
+/*package com.example.capture_upload_video;
 
-import android.graphics.Bitmap;
 import android.util.Log;
 
 import com.google.android.gms.tasks.Tasks;
@@ -10,8 +9,109 @@ import com.google.mlkit.vision.facemesh.FaceMeshDetection;
 import com.google.mlkit.vision.facemesh.FaceMeshDetector;
 import com.google.mlkit.vision.facemesh.FaceMeshDetectorOptions;
 
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class PoolDeDetectores {
+    
+    private ExecutorService ejecutorConsumidor;
+    private final BufferDeFrames buffer;
+    private FaceMeshDetector detector;
+    private final int tamanoLote;
+    
+    private volatile boolean estaCorriendo = false;
+    
+    public final AtomicInteger framesProcesados = new AtomicInteger(0);
+    public final AtomicInteger framesCara = new AtomicInteger(0);
+
+    public PoolDeDetectores(BufferDeFrames buffer, int tamanoLote) {
+        this.buffer = buffer;
+        this.tamanoLote = tamanoLote;
+    }
+
+    public void iniciar() {
+        estaCorriendo = true;
+        framesProcesados.set(0);
+        framesCara.set(0);
+        
+        this.ejecutorConsumidor = Executors.newSingleThreadExecutor();
+
+        FaceMeshDetectorOptions opciones = new FaceMeshDetectorOptions.Builder()
+                .setUseCase(FaceMeshDetectorOptions.FACE_MESH)
+                .build();
+
+        this.detector = FaceMeshDetection.getClient(opciones);
+
+        ejecutorConsumidor.execute(this::procesarCiclo);
+    }
+
+    private void procesarCiclo() {
+        while (estaCorriendo) {
+            try {
+                FrameNativo frame = buffer.extraerSiguiente();
+
+                long t0 = System.currentTimeMillis();
+
+                InputImage imagen = InputImage.fromByteArray(
+                        frame.datosNv21,
+                        frame.ancho,
+                        frame.alto,
+                        frame.rotacion,
+                        InputImage.IMAGE_FORMAT_NV21
+                );
+
+                // Ahora ExecutionException está explícitamente declarada en los catch
+                List<FaceMesh> rostros = Tasks.await(detector.process(imagen));
+                long tiempoInferencia = System.currentTimeMillis() - t0;
+
+                framesProcesados.incrementAndGet();
+
+                if (rostros != null && !rostros.isEmpty()) {
+                    framesCara.incrementAndGet();
+                }
+
+                if (framesProcesados.get() % 25 == 0) {
+                    Log.d("EDGE_RT", "Consumidor: Procesados " + framesProcesados.get() + 
+                            " frames | Inferencia: " + tiempoInferencia + " ms");
+                }
+
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (java.util.concurrent.ExecutionException e) {
+                Log.e("PoolDetectores", "Error de ejecución en la inferencia de ML Kit", e);
+            } catch (Exception e) {
+                Log.e("PoolDetectores", "Error inesperado durante el pipeline", e);
+            }
+        }
+    }
+
+    public void detener() {
+        estaCorriendo = false;
+        if (ejecutorConsumidor != null) {
+            ejecutorConsumidor.shutdownNow(); 
+        }
+        if (detector != null) {
+            detector.close();
+        }
+    }
+}*/
+
+package com.example.capture_upload_video;
+
+import android.util.Log;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.facemesh.FaceMesh;
+import com.google.mlkit.vision.facemesh.FaceMeshDetection;
+import com.google.mlkit.vision.facemesh.FaceMeshDetector;
+import com.google.mlkit.vision.facemesh.FaceMeshDetectorOptions;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -22,18 +122,15 @@ public class PoolDeDetectores {
     private final BufferDeFrames buffer;
     private List<FaceMeshDetector> detectores;
     private final int cantidadHilos;
-    private final int tamanoLote; //Variable para decidir de a cuantos frames tomar
     
     private volatile boolean estaCorriendo = false;
     
     public final AtomicInteger framesProcesados = new AtomicInteger(0);
     public final AtomicInteger framesCara = new AtomicInteger(0);
 
-    // Agregamos tamanoLote al constructor
-    public PoolDeDetectores(int cantidadHilos, BufferDeFrames buffer, int tamanoLote) {
+    public PoolDeDetectores(BufferDeFrames buffer, int cantidadHilos) {
         this.buffer = buffer;
         this.cantidadHilos = cantidadHilos;
-        this.tamanoLote = tamanoLote;
     }
 
     public void iniciar() {
@@ -41,74 +138,48 @@ public class PoolDeDetectores {
         framesProcesados.set(0);
         framesCara.set(0);
         
-        // Se crea el pool y los detectores siempre al iniciar. 
         this.poolDeHilos = Executors.newFixedThreadPool(cantidadHilos);
         this.detectores = new ArrayList<>();
 
         FaceMeshDetectorOptions opciones = new FaceMeshDetectorOptions.Builder()
-                .setUseCase(FaceMeshDetectorOptions.FACE_MESH).build();
+                .setUseCase(FaceMeshDetectorOptions.FACE_MESH)
+                .build();
 
         for (int i = 0; i < cantidadHilos; i++) {
             FaceMeshDetector detector = FaceMeshDetection.getClient(opciones);
             detectores.add(detector);
             final int idHilo = i;
-            // Imprimimos por consola numero de hilo 
-            Log.d("PoolDetectores", "SOY EL HILO NUMERO  ---> " + idHilo);
-            // Ponemos a los hilos a trabajar en segundo plano
             poolDeHilos.execute(() -> procesarCiclo(detector, idHilo));
         }
     }
 
     private void procesarCiclo(FaceMeshDetector detector, int idHilo) {
-        long tiempoConversion = 0;
-        long tiempoInferencia = 0;
-        long tiempoBloqueado = 0;
-        
         while (estaCorriendo) {
-            List<FrameNativo> lote = null; //Usamos una lista en lugar de un solo frame
             try {
-                // Si el buffer esta vacio, el hilo duerme aca garantizando al menos 1 frame, o sacando el lote completo si hay acumulados
-                tiempoBloqueado = System.currentTimeMillis();
-                lote = buffer.extraerLote(tamanoLote);
-                tiempoBloqueado = System.currentTimeMillis() - tiempoBloqueado;
+                FrameNativo frame = buffer.extraerSiguiente();
 
-                //Iteramos sobre todos los frames que sacamos de una sola vez
-                for (FrameNativo frameNativo : lote) {
-                    tiempoConversion = System.currentTimeMillis();
-                    InputImage imagen = InputImage.fromBitmap(frameNativo.bitmap, frameNativo.rotacion);
-                    tiempoConversion = System.currentTimeMillis() - tiempoConversion;
+                InputImage imagen = InputImage.fromByteArray(
+                        frame.datosNv21,
+                        frame.ancho,
+                        frame.alto,
+                        frame.rotacion,
+                        InputImage.IMAGE_FORMAT_NV21
+                );
 
-                    tiempoInferencia = System.currentTimeMillis();
-                    List<FaceMesh> rostros = Tasks.await(detector.process(imagen));
-                    tiempoInferencia = System.currentTimeMillis() - tiempoInferencia;
+                List<FaceMesh> rostros = Tasks.await(detector.process(imagen));
 
-                    Log.d("EDGE_RT", "Consumidor "+ idHilo+" : tiempoBloqueado "+ tiempoBloqueado +" tiempoConversion " + tiempoConversion + " tiempoInferencia "+ tiempoInferencia);
-                    framesProcesados.incrementAndGet();
-
-                    if (rostros != null && !rostros.isEmpty()) {
-                        framesCara.incrementAndGet();
-                    }
-
-                    if (framesProcesados.get() % 50 == 0) {
-                        Log.d("EDGE_RT", "Consumidor: Procesados " + framesProcesados.get() + " frames...");
-                    }
+                framesProcesados.incrementAndGet();
+                if (rostros != null && !rostros.isEmpty()) {
+                    framesCara.incrementAndGet();
                 }
 
             } catch (InterruptedException e) {
-                // Esto salta limpio cuando llamamos a shutdownNow() desde el hilo supervisor
                 Thread.currentThread().interrupt();
                 break;
+            } catch (ExecutionException e) {
+                Log.e("PoolDetectores", "Error de ejecución en hilo " + idHilo, e);
             } catch (Exception e) {
-                Log.e("PoolDetectores", "Error de inferencia en hilo " + idHilo, e);
-            } finally {
-                // iberamos la memoria de los bitmaps del lote para evitar un OOM
-                if (lote != null) {
-                    for (FrameNativo f : lote) {
-                        if (f.bitmap != null && !f.bitmap.isRecycled()) {
-                            f.bitmap.recycle();
-                        }
-                    }
-                }
+                Log.e("PoolDetectores", "Error general en hilo " + idHilo, e);
             }
         }
     }
@@ -119,8 +190,8 @@ public class PoolDeDetectores {
             poolDeHilos.shutdownNow(); 
         }
         if (detectores != null) {
-            for (FaceMeshDetector detector : detectores) {
-                detector.close();
+            for (FaceMeshDetector d : detectores) {
+                d.close();
             }
         }
     }
