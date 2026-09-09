@@ -159,21 +159,27 @@ class FrameChecker{
     }
   }
 
-  Future<void> preProcessVideo(String videoFilePath) async {
+    Future<void> preProcessVideo(String videoFilePath) async {
     print("PREPROCESSING VIDEO: $videoFilePath");
-    final timerPreprocess = DateTime.now();
     developer.Timeline.startSync('PREPROCESSING VIDEO');
 
     currFrame = 0;
-    var framesPaths = await extractFrames(videoFilePath);
-    print("FRAMES COUNT -------------------------------------!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!: ${framesPaths.length}");
-    //final startTime = DateTime.now(); // Captura el tiempo inicial
-    final List<Future<List<bool>>> futures = [];
-    //Obtiene el token necesario para inicializar el messenger en los isolates secundarios (requisito de Flutter para comunicación entre isolates).
-    final rootIsolateToken = RootIsolateToken.instance!; 
 
-    int parts = Platform.numberOfProcessors * 4;
+    // 1. Tiempo de Extraccion (FFmpeg)
+    final stopwatchExtraccion = Stopwatch()..start();
+    var framesPaths = await extractFrames(videoFilePath);
+    stopwatchExtraccion.stop();
+    final int tiempoExtraccionMs = stopwatchExtraccion.elapsedMilliseconds;
+
+    final int totalFrames = framesPaths.length;
+    final List<Future<List<bool>>> futures = [];
+    final rootIsolateToken = RootIsolateToken.instance!;
+
+    int parts = 1; // o la cantidad de isolates deseada
     int partSize = (framesPaths.length / parts).ceil();
+
+    // 2. Tiempo de ML 
+    final stopwatchML = Stopwatch()..start();
 
     for (int i = 0; i < parts; i++) {
       int lower = i * partSize;
@@ -188,15 +194,59 @@ class FrameChecker{
       );
       receivePort.listen((message) {
         completer.complete(message as List<bool>);
-        receivePort.close(); // Cierra el puerto cuando recibes el resultado
+        receivePort.close();
       });
       futures.add(completer.future);
     }
-    await Future.wait(futures); // Espera a todos los isolates
-    final endTime = DateTime.now(); // Captura el tiempo final
-    final duration = endTime.difference(timerPreprocess); // Diferencia en tiempo
-    print("-----> TIME PREPROCESSING VIDEO ------> ${duration.inMilliseconds} ms");
+
+    await Future.wait(futures);
+    stopwatchML.stop();
+    final int tiempoMlMs = stopwatchML.elapsedMilliseconds;
+
+    // 3. Cálculos de Tiempo Total y Promedio por Frame
+    final int tiempoTotalMs = tiempoExtraccionMs + tiempoMlMs;
+    final double tiempoPorFrame = totalFrames > 0 ? (tiempoTotalMs / totalFrames) : 0.0;
+
     developer.Timeline.finishSync();
+
+    // 4. Guardar en el archivo bench.csv
+    final String videoNombre = videoFilePath.split('/').last;
+    final String tecnologia = "Flutter ($parts Isolates)";
+
+    await _guardarMetricasEnCsv(
+      video: videoNombre,
+      tecnologia: tecnologia,
+      tiempoExtraccionMs: tiempoExtraccionMs,
+      tiempoMlMs: tiempoMlMs,
+      tiempoTotalMs: tiempoTotalMs,
+      frames: totalFrames,
+      tiempoPorFrame: tiempoPorFrame,
+    );
+
+    print("Métricas guardadas exitosamente en bench.csv");
+  }
+
+  Future<void> _guardarMetricasEnCsv({
+    required String video,
+    required String tecnologia,
+    required int tiempoExtraccionMs,
+    required int tiempoMlMs,
+    required int tiempoTotalMs,
+    required int frames,
+    required double tiempoPorFrame,
+  }) async {
+    final String baseDir = await getDownloadDirectory();
+    final File csvFile = File('${baseDir}bench.csv');
+
+    // Si el archivo no existe o está vacío, escribe el encabezado exacto
+    if (!await csvFile.exists() || await csvFile.length() == 0) {
+      const header = "Video,Tecnologia,Tiempo_Extraccion_ms,Tiempo_ML_ms,Tiempo_Total_ms,#frames,Tiempo / Frames\n";
+      await csvFile.writeAsString(header, mode: FileMode.write);
+    }
+
+    // Adjunta la nueva fila al final del archivo
+    final String row = "$video,$tecnologia,$tiempoExtraccionMs,$tiempoMlMs,$tiempoTotalMs,$frames,${tiempoPorFrame.toStringAsFixed(2)}\n";
+    await csvFile.writeAsString(row, mode: FileMode.append);
   }
 
   Future<void> preProcessVideoOld(String videoFilePath) async {
