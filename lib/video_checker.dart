@@ -199,17 +199,26 @@ class FrameChecker{
       futures.add(completer.future);
     }
 
-    await Future.wait(futures);
+  // Espera a todos los isolates y junta los resultados
+    final List<List<bool>> resultadosPorIsolate = await Future.wait(futures);
     stopwatchML.stop();
     final int tiempoMlMs = stopwatchML.elapsedMilliseconds;
 
-    // 3. Cálculos de Tiempo Total y Promedio por Frame
+    // Conteo de caras detectadas
+    int totalCarasDetectadas = 0;
+    for (var lista in resultadosPorIsolate) {
+      totalCarasDetectadas += lista.where((detectado) => detectado).length;
+    }
+
+    // 3. Cálculos de Tiempo Total y Promedios
     final int tiempoTotalMs = tiempoExtraccionMs + tiempoMlMs;
     final double tiempoPorFrame = totalFrames > 0 ? (tiempoTotalMs / totalFrames) : 0.0;
-
+    final double tasaDeteccion = totalFrames > 0 ? (totalCarasDetectadas / totalFrames) * 100 : 0.0;
+    final double framePorSegundo = (tiempoTotalMs > 0 && totalFrames > 0) ? (totalFrames * 1000.0 / tiempoTotalMs) : 0.0; 
+    
     developer.Timeline.finishSync();
 
-    // 4. Guardar en el archivo bench.csv
+    // 4. Guardar en bench.csv
     final String videoNombre = videoFilePath.split('/').last;
     final String tecnologia = "Flutter ($parts Isolates)";
 
@@ -220,10 +229,15 @@ class FrameChecker{
       tiempoMlMs: tiempoMlMs,
       tiempoTotalMs: tiempoTotalMs,
       frames: totalFrames,
-      tiempoPorFrame: tiempoPorFrame,
+      carasDetectadas: totalCarasDetectadas,
+      framePorSegundo: framePorSegundo,
     );
 
+    print("====================== RESULTADOS ======================");
+    print("Frames Totales: $totalFrames");
+    print("Caras Detectadas: $totalCarasDetectadas (${tasaDeteccion.toStringAsFixed(1)}%)");
     print("Métricas guardadas exitosamente en bench.csv");
+    print("========================================================");
   }
 
   Future<void> _guardarMetricasEnCsv({
@@ -233,21 +247,25 @@ class FrameChecker{
     required int tiempoMlMs,
     required int tiempoTotalMs,
     required int frames,
-    required double tiempoPorFrame,
+    required int carasDetectadas,
+    required double framePorSegundo,
   }) async {
-    final String baseDir = await getDownloadDirectory();
-    final File csvFile = File('${baseDir}bench.csv');
+    try {
+      final String baseDir = await getDownloadDirectory();
+      final File csvFile = File('${baseDir}bench.csv');
 
-    // Si el archivo no existe o está vacío, escribe el encabezado exacto
-    if (!await csvFile.exists() || await csvFile.length() == 0) {
-      const header = "Video,Tecnologia,Tiempo_Extraccion_ms,Tiempo_ML_ms,Tiempo_Total_ms,#frames,Tiempo / Frames\n";
-      await csvFile.writeAsString(header, mode: FileMode.write);
+      if (!await csvFile.exists() || await csvFile.length() == 0) {
+        const header = "Video,Tecnologia,Tiempo_Extraccion_ms,Tiempo_ML_ms,Tiempo_Total_ms,#frames,Caras_Detectadas,FPS_Total\n";
+        await csvFile.writeAsString(header, mode: FileMode.write, flush: true);
+      }
+
+      final String row = "$video,$tecnologia,$tiempoExtraccionMs,$tiempoMlMs,$tiempoTotalMs,$frames,$carasDetectadas,${framePorSegundo.toStringAsFixed(2)}\n";
+      await csvFile.writeAsString(row, mode: FileMode.append, flush: true);
+      print("MÉTRICAS ESCRITAS EN DISCO EXITOSAMENTE");
+    } catch (e) {
+      print("ERROR AL ESCRIBIR EN DISCO: $e");
     }
-
-    // Adjunta la nueva fila al final del archivo
-    final String row = "$video,$tecnologia,$tiempoExtraccionMs,$tiempoMlMs,$tiempoTotalMs,$frames,${tiempoPorFrame.toStringAsFixed(2)}\n";
-    await csvFile.writeAsString(row, mode: FileMode.append);
-  }
+}
 
   Future<void> preProcessVideoOld(String videoFilePath) async {
     currFrame = 0;
