@@ -1,59 +1,40 @@
 import 'dart:async';
 import 'dart:io';
-//import 'package:ffmpeg_kit_flutter_min_gpl/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
-//import 'package:image/image.dart' as img;
-
-import 'package:flutter/services.dart'; // Para usar BackgroundIsolateBinaryMessenger
-//import 'package:dartcv4/core.dart';
+import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 import 'package:google_ml_kit/google_ml_kit.dart';
 import 'package:permission_handler/permission_handler.dart';
-//import 'package:dartcv4/dartcv.dart' as cv;
-//import 'package:ffmpeg_kit_flutter_min_gpl/ffmpeg_kit.dart';
-//import 'package:ffmpeg_kit_flutter_min_gpl/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'dart:developer' as developer;
 import 'dart:isolate';
-import 'resultadoBenchmark.dart';
+import 'ResultadoBenchmark.dart';
 
-class FrameChecker{
-
-  //face detection filter: true indicates that the frame contains a face while
-  // false indicates that the frame doesn't contain a face.
+class FrameChecker {
   List<bool> faceFilterPassValues = List.empty(growable: true);
-
-  //TODO:
-  // Blur filter: true indicates that the frame contains passes the blur
-  // filter or equivalently that the blur value is under the configured
-  // threshold. False indicates that the frame doesn't pass the blur filter.
   List<bool> blurFilterPass = List.empty(growable: true);
 
   final FaceMeshDetector _meshDetector =
-  FaceMeshDetector(option: FaceMeshDetectorOptions.boundingBoxOnly);
+      FaceMeshDetector(option: FaceMeshDetectorOptions.boundingBoxOnly);
 
   late InputImageRotation imageRotation;
-
   late String basePath;
   int currFrame = 0;
   final String FRAME_EXTENSION = "bmp";
 
-  void dispose(){
+  void dispose() {
     _meshDetector.close();
   }
 
   Future<void> setRotation() async {
     final cameras = await availableCameras();
     final frontCamera = cameras.firstWhere(
-            (camera) => camera.lensDirection == CameraLensDirection.front);
+        (camera) => camera.lensDirection == CameraLensDirection.front);
 
     final cameraController = CameraController(
       frontCamera,
-      // Set to ResolutionPreset.high. Do NOT set it to ResolutionPreset.max
-      // because for some phones does NOT work.
       ResolutionPreset.high,
       enableAudio: false,
       imageFormatGroup: Platform.isAndroid
@@ -66,13 +47,11 @@ class FrameChecker{
       rotation = InputImageRotationValue.fromRawValue(sensorOrientation);
     } else if (Platform.isAndroid) {
       var rotationCompensation =
-      _orientations[cameraController.value.deviceOrientation];
+          _orientations[cameraController.value.deviceOrientation];
 
       if (frontCamera.lensDirection == CameraLensDirection.front) {
-        // front-facing
         rotationCompensation = (sensorOrientation + rotationCompensation!) % 360;
       } else {
-        // back-facing
         rotationCompensation =
             (sensorOrientation - rotationCompensation! + 360) % 360;
       }
@@ -99,31 +78,15 @@ class FrameChecker{
 
   Future<String> getDownloadDirectory() async {
     bool dirDownloadExists = true;
-    String directory;
-    directory = "/storage/emulated/0/Download/";
+    String directory = "/storage/emulated/0/Download/";
     dirDownloadExists = await Directory(directory).exists();
-    if(dirDownloadExists){
+    if (dirDownloadExists) {
       directory = "/storage/emulated/0/Download/";
-    }else{
+    } else {
       directory = "/storage/emulated/0/Downloads/";
     }
     return directory;
   }
-
-  /*Future<void> processVideoOpenCV(String filePath) async {
-    //final vc = cv.VideoCapture.fromFile(file.path);
-
-
-    final vc = await cv.VideoCaptureAsync.fromFileAsync(filePath, apiPreference: cv.CAP_ANY);
-    Mat frame = Mat.empty();
-    if (!vc.isOpened) {
-      print("cap is not open");
-      return;
-    }
-    //(bool, cv.Mat) a = vc.read();
-    //print(a.$1);
-    //final  = await vc.readAsync();
-  }*/
 
   Future<void> isolateFunction(List<dynamic> args) async {
     final SendPort sendPort = args[0];
@@ -132,7 +95,8 @@ class FrameChecker{
     final upper = args[3];
     BackgroundIsolateBinaryMessenger.ensureInitialized(args[4]);
     try {
-      final FaceMeshDetector isolateDetector = FaceMeshDetector(option: FaceMeshDetectorOptions.faceMesh);
+      final FaceMeshDetector isolateDetector =
+          FaceMeshDetector(option: FaceMeshDetectorOptions.faceMesh);
       final sublist = list.sublist(lower, upper + 1);
       final List<bool> results = List<bool>.empty(growable: true);
       for (final frame in sublist) {
@@ -141,26 +105,14 @@ class FrameChecker{
         results.add(faces.length == 1);
       }
       isolateDetector.close();
-      sendPort.send(results); // Enviar resultado al hilo principal
-      /*
-      developer.Timeline.startSync('Procesamiento frames [$lower - $upper]');
-      final stopwatch = Stopwatch()..start();
-      while (stopwatch.elapsed.inSeconds < 10) {
-        // Perform a heavy computation
-        for (int i = 0; i < 1000000; i++) {
-          double x = i * i * i.toDouble();
-        }
-      }
-      stopwatch.stop();
-      sendPort.send(List<bool>.empty(growable: false));
-      developer.Timeline.finishSync();*/
+      sendPort.send(results);
     } catch (e) {
-      sendPort.send(List<bool>.empty(growable: false)); // Enviar -1 en caso de error
-      print('PROCCESING FRAME ${currFrame} IN ISOLATE: 0  ${e.toString()}');
+      sendPort.send(List<bool>.empty(growable: false));
+      print('PROCESANDO FRAME $currFrame EN ISOLATE ERROR: ${e.toString()}');
     }
   }
 
-  Future<ResultadoBenchmark> preProcessVideo(String rutaVideo) async {
+  Future<ResultadoBenchmark> preProcessVideo(String rutaVideo, {int partes = 1}) async {
     print("PROCESANDO VIDEO DART: $rutaVideo");
     developer.Timeline.startSync('FLUTTER_PREPROCESAMIENTO');
 
@@ -177,7 +129,6 @@ class FrameChecker{
     final List<Future<List<bool>>> futures = [];
     final rootIsolateToken = RootIsolateToken.instance!;
 
-    int partes = Platform.numberOfProcessors;
     int tamanoParte = (framesPaths.length / partes).ceil();
 
     for (int i = 0; i < partes; i++) {
@@ -189,30 +140,37 @@ class FrameChecker{
       await Isolate.spawn(
           isolateFunction,
           [receivePort.sendPort, framesPaths, lower, upper, rootIsolateToken],
-          debugName: 'Procesamiento-$i'
-      );
+          debugName: 'Procesamiento-$i');
       receivePort.listen((message) {
         completer.complete(message as List<bool>);
         receivePort.close();
       });
       futures.add(completer.future);
     }
-    await Future.wait(futures);
+
+    final List<List<bool>> resultadosPorIsolate = await Future.wait(futures);
     int tiempoFinML = DateTime.now().millisecondsSinceEpoch;
+
+    int totalCaras = 0;
+    for (var lista in resultadosPorIsolate) {
+      totalCaras += lista.where((detectado) => detectado).length;
+    }
 
     print("DART Extraccion: ${tiempoFinExtraccion - tiempoInicioExtraccion} ms");
     print("DART ML: ${tiempoFinML - tiempoFinExtraccion} ms");
     print("DART Total: ${tiempoFinML - tiempoInicioTotal} ms");
+    print("DART Caras Detectadas: $totalCaras");
+    developer.Timeline.finishSync();
     developer.Timeline.finishSync();
 
-    developer.Timeline.finishSync();
     return ResultadoBenchmark(
       nombreVideo: rutaVideo.split('/').last,
-      tecnologia: "Isolates Dart",
+      tecnologia: "Flutter ($partes Isolates)",
       tiempoExtraccion: tiempoFinExtraccion - tiempoInicioExtraccion,
       tiempoML: tiempoFinML - tiempoFinExtraccion,
       tiempoTotal: tiempoFinML - tiempoInicioTotal,
-      cantidadFrames: framesPaths.length
+      cantidadFrames: framesPaths.length,
+      carasDetectadas: totalCaras,
     );
   }
 
@@ -220,64 +178,53 @@ class FrameChecker{
     currFrame = 0;
     var framesPaths = await extractFrames(videoFilePath);
     print("frames count: ${framesPaths.length}");
-    final startTime = DateTime.now(); // Captura el tiempo inicial
+    final startTime = DateTime.now();
     for (final frame in framesPaths) {
       await _faceDetector(frame, currFrame);
       currFrame++;
     }
-    print("Face Filter pass: ${faceFilterPassValues}");
-    final endTime = DateTime.now(); // Captura el tiempo final
-    final duration = endTime.difference(startTime); // Diferencia en tiempo
-    print("Duración: ${duration.inMilliseconds} ms");
-    //_deleteFrames();
+    print("Face Filter pass: $faceFilterPassValues");
+    final endTime = DateTime.now();
+    final duration = endTime.difference(startTime);
+    print("Duracion: ${duration.inMilliseconds} ms");
   }
 
-  Future<void> _deleteFrames() async{
+  Future<void> _deleteFrames() async {
     List<Future> futures = <Future>[];
-    new Directory('/storage/emulated/0/Download/').listSync().forEach((frame) async {
-
-        if (frame.path.endsWith(FRAME_EXTENSION) &&
-            FileSystemEntity.typeSync(frame.path) == FileSystemEntityType.file) {
-            futures.add((frame as File).delete());
-        }
+    Directory('/storage/emulated/0/Download/').listSync().forEach((frame) async {
+      if (frame.path.endsWith(FRAME_EXTENSION) &&
+          FileSystemEntity.typeSync(frame.path) == FileSystemEntityType.file) {
+        futures.add((frame as File).delete());
+      }
     });
-    print ("Wait for delete files");
+    print("Wait for delete files");
     Future.wait(futures);
   }
 
   Future<void> _faceDetector(String framePath, int framenro) async {
+    InputImage inputImage = await _createImageInputFromFile(framePath);
+    bool faceCountFilterValue = false;
 
-      InputImage inputImage = await _createImageInputFromFile(framePath);
-      bool faceCountFilterValue = false;
-
-      final meshes = await _meshDetector.processImage(inputImage);
-      /*if (inputImage.metadata?.size != null &&
-          inputImage.metadata?.rotation != null) {*/
-        //final FaceMeshPoint fir = meshes.first.triangles.first.points.first;
-        //print('Primer punto de Triangulo: x:${fir.x} y:${fir.y} z:${fir.z}');
-        if (meshes.length == 1) {
-          faceCountFilterValue = true;
-        }
-      faceFilterPassValues.add(faceCountFilterValue);
-      print('frame ${framenro}: ${faceCountFilterValue}');
+    final meshes = await _meshDetector.processImage(inputImage);
+    if (meshes.length == 1) {
+      faceCountFilterValue = true;
     }
+    faceFilterPassValues.add(faceCountFilterValue);
+    print('frame $framenro: $faceCountFilterValue');
+  }
 
   Future<List<String>> extractFrames(String videoFilePath) async {
     List<String> ret = List.empty(growable: true);
     await requestPermission(Permission.manageExternalStorage);
     final String directory = await getDownloadDirectory();
 
-    var command = '-i ${videoFilePath} -f image2 ${directory}img-%04d.$FRAME_EXTENSION';
+    var command =
+        '-i $videoFilePath -f image2 ${directory}img-%04d.$FRAME_EXTENSION';
 
     await FFmpegKit.execute(command).then((session) async {
       final returnCode = await session.getReturnCode();
-
-      String? logs = await session.getAllLogsAsString();
-
       if (ReturnCode.isSuccess(returnCode)) {
-        //  _logger.info('Frame Export Success');
         var totalFrames = await _getFramesNumber(videoFilePath);
-
         print("DART: Frames extraidos: $totalFrames");
 
         for (var a = 1; a <= totalFrames; a++) {
@@ -291,28 +238,19 @@ class FrameChecker{
             ret.add('${directory}img-$a.$FRAME_EXTENSION');
           }
         }
-      }});
+      }
+    });
     return ret;
   }
 
-  /*Future<int> _getFramesNumber(String videoFilePath) async {  ----------------------- Quedo obsoleto tras la actualizacion de ffmpeg_kit_flutter_new
-    List<String> ffProbeVideoInfo = await _getVideoInfo(videoFilePath);
-    String framesInfo = ffProbeVideoInfo[56];//56 is the position where nb_frames
-    // information is supposed to be within the output of the ffprobe command.
-    print("framesInfo: $framesInfo");
-    return int.parse(framesInfo.split("=")[1]);
-  }*/
-
   Future<int> _getFramesNumber(String videoFilePath) async {
     List<String> ffProbeVideoInfo = await _getVideoInfo(videoFilePath);
-    // Busca la línea que contiene nb_frames
     String? framesInfo = ffProbeVideoInfo.firstWhere(
-      (line) => line.contains("nb_frames"),
-      orElse: () => ""
-    );
+        (line) => line.contains("nb_frames"),
+        orElse: () => "");
     print("framesInfo DART =============>>>> $framesInfo");
     if (framesInfo.isEmpty || !framesInfo.contains("=")) {
-      throw Exception("No se encontró nb_frames en la info del video");
+      throw Exception("No se encontro nb_frames en la info del video");
     }
     String value = framesInfo.split("=")[1];
     if (value == "N/A") {
@@ -323,7 +261,7 @@ class FrameChecker{
 
   Future<List<String>> _getVideoInfo(String videoFilePath) {
     final _completer = Completer<List<String>>();
-    var videoInfo = '-i ${videoFilePath} -show_streams -hide_banner';
+    var videoInfo = '-i $videoFilePath -show_streams -hide_banner';
     FFprobeKit.executeAsync(videoInfo, (session) async {
       final returnCode = await session.getReturnCode();
       final output = await session.getOutput();
@@ -343,7 +281,7 @@ class FrameChecker{
     try {
       return output.split('\n');
     } catch (e) {
-          return null;
+      return null;
     }
   }
 
@@ -361,18 +299,10 @@ class FrameChecker{
   }
 
   Future<InputImage> _createImageInputFromFile(String framePath) async {
-
-    /*final cmd = img.Command();
-    // Decode the image file at the given path
-    cmd.decodeImageFile(framePath);
-
-    var image = await cmd.getImage();
-    var metadata = InputImageMetadata(size: Size(image!.width.toDouble(), image.height.toDouble()), format: _getInputImageFormat(), bytesPerRow: image.rowStride, rotation: imageRotation);
-    return InputImage.fromBytes(bytes: image.toUint8List(), metadata: metadata);*/
     return InputImage.fromFilePath(framePath);
   }
 
-  InputImageFormat _getInputImageFormat(){
+  InputImageFormat _getInputImageFormat() {
     return Platform.isAndroid
         ? InputImageFormat.nv21
         : InputImageFormat.bgra8888;
@@ -385,15 +315,12 @@ class FrameChecker{
     DeviceOrientation.landscapeRight: 270,
   };
 
-
   Future<List<String>> extractFramesDisco(String videoFilePath) async {
     List<String> ret = List.empty(growable: true);
     await requestPermission(Permission.manageExternalStorage);
     final String directory = await getDownloadDirectory();
-
     final dir = Directory(directory);
 
-    // 1. Limpieza previa
     if (await dir.exists()) {
       try {
         final List<FileSystemEntity> existingFiles = dir.listSync();
@@ -407,29 +334,21 @@ class FrameChecker{
       }
     }
 
-    // 2. Ejecutar FFmpeg (Genera los archivos fisicos)
-    var command = '-i ${videoFilePath} -f image2 ${directory}img-%04d.$FRAME_EXTENSION';
+    var command =
+        '-i $videoFilePath -f image2 ${directory}img-%04d.$FRAME_EXTENSION';
 
     await FFmpegKit.execute(command).then((session) async {
       final returnCode = await session.getReturnCode();
-
       if (ReturnCode.isSuccess(returnCode)) {
-
-        // Leemos el directorio fisico
         if (await dir.exists()) {
           final List<FileSystemEntity> files = dir.listSync();
-
-          // Filtramos solo los BMP y obtenemos sus rutas
           var bmpFiles = files
               .where((file) => file.path.endsWith(FRAME_EXTENSION))
               .map((file) => file.path)
               .toList();
 
-          // Ordenamos alfabeticamente para asegurar el orden del video
           bmpFiles.sort();
-
           ret = bmpFiles;
-
           print("DART_DEBUG: Frames encontrados en disco: ${ret.length}");
         }
       } else {
@@ -440,4 +359,3 @@ class FrameChecker{
     return ret;
   }
 }
-

@@ -7,6 +7,8 @@ import io.flutter.plugin.common.MethodChannel;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Trace;
+import android.net.Uri;
+import android.os.Environment;
 
 import com.antonkarpenko.ffmpegkit.FFmpegKit;
 import com.antonkarpenko.ffmpegkit.ReturnCode;
@@ -15,22 +17,23 @@ import com.antonkarpenko.ffmpegkit.Session;
 import com.google.mlkit.vision.facemesh.FaceMeshDetection;
 import com.google.mlkit.vision.facemesh.FaceMeshDetector;
 import com.google.mlkit.vision.facemesh.FaceMeshDetectorOptions;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.facemesh.FaceMesh;
+import com.google.android.gms.tasks.Tasks;
 
 import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import android.net.Uri;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ExecutionException;
-
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.facemesh.FaceMesh;
-import com.google.android.gms.tasks.Tasks;
 
 public class MainActivity extends FlutterActivity {
     private static final String CHANNEL = "video_preprocessor";
@@ -44,8 +47,11 @@ public class MainActivity extends FlutterActivity {
                         (call, result) -> {
                             if (call.method.equals("preProcessVideo")) {
                                 String videoPath = call.argument("videoFilePath");
-                                // llamo a la funcion interna pasando el resultado para responder despues
-                                iniciarProcesamientoVideo(videoPath, result);
+                                Integer numThreads = call.argument("numThreads");
+                                if (numThreads == null || numThreads <= 0) {
+                                    numThreads = 1;
+                                }
+                                iniciarProcesamientoVideo(videoPath, numThreads, result);
                             } else if (call.method.equals("setRotation")) {
                                 result.success(null);
                             } else {
@@ -71,7 +77,12 @@ public class MainActivity extends FlutterActivity {
         List<String> rutasFrames = new ArrayList<>();
         File dir = new File(getCacheDir(), "frames");
 
-        if (dir.exists()) { for (File f : dir.listFiles()) f.delete(); }
+        if (dir.exists()) {
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File f : files) f.delete();
+            }
+        }
         dir.mkdirs();
 
         String patronArchivo = new File(dir, "img-%04d.bmp").getAbsolutePath();
@@ -87,23 +98,19 @@ public class MainActivity extends FlutterActivity {
         }
 
         System.out.println("---> JAVA: Frames extraidos: " + rutasFrames.size());
-
         return rutasFrames;
     }
 
-    private List<Boolean> procesarFramesEnParalelo(List<String> todosLosFrames) throws InterruptedException, ExecutionException {
-        int nucleos = Runtime.getRuntime().availableProcessors();
-
-        ExecutorService servicioEjecutor = Executors.newFixedThreadPool(nucleos);
+    private List<Boolean> procesarFramesEnParalelo(List<String> todosLosFrames, int hilos) throws InterruptedException, ExecutionException {
+        ExecutorService servicioEjecutor = Executors.newFixedThreadPool(hilos);
         List<Callable<List<Boolean>>> tareas = new ArrayList<>();
         int cantidadTotalFrames = todosLosFrames.size();
 
-        // Evitamos division por cero si no hay frames
         if (cantidadTotalFrames == 0) return new ArrayList<>();
 
-        int tamanoLote = (int) Math.ceil((double) cantidadTotalFrames / nucleos);
+        int tamanoLote = (int) Math.ceil((double) cantidadTotalFrames / hilos);
 
-        for (int i = 0; i < nucleos; i++) {
+        for (int i = 0; i < hilos; i++) {
             int inicio = i * tamanoLote;
             int fin = Math.min(inicio + tamanoLote, cantidadTotalFrames);
             if (inicio >= fin) break;
@@ -121,19 +128,42 @@ public class MainActivity extends FlutterActivity {
                 return resultadosDelLote;
             });
         }
+
         List<Future<List<Boolean>>> futuros = servicioEjecutor.invokeAll(tareas);
         List<Boolean> resultadosCombinados = new ArrayList<>();
-        for (Future<List<Boolean>> futuro : futuros) { resultadosCombinados.addAll(futuro.get()); }
+        for (Future<List<Boolean>> futuro : futuros) {
+            resultadosCombinados.addAll(futuro.get());
+        }
         servicioEjecutor.shutdown();
         return resultadosCombinados;
     }
 
-    private void iniciarProcesamientoVideo(String videoPath, MethodChannel.Result result) {
+    private synchronized void guardarEnCsv(String nombreVideo, String tecnologia, long extraccion, long ml, long total, int frames, long caras, double fps) {
+        File downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        File csvFile = new File(downloadDir, "bench.csv");
+
+        boolean existe = csvFile.exists() && csvFile.length() > 0;
+
+        try (FileWriter writer = new FileWriter(csvFile, true)) {
+            if (!existe) {
+                writer.append("Video,Tecnologia,Tiempo_Extraccion_ms,Tiempo_ML_ms,Tiempo_Total_ms,#frames,Caras_Detectadas,FPS_Total\n");
+            }
+            String linea = String.format(Locale.US, "%s,%s,%d,%d,%d,%d,%d,%.2f\n",
+                    nombreVideo, tecnologia, extraccion, ml, total, frames, caras, fps);
+            writer.append(linea);
+            writer.flush();
+            System.out.println("---> JAVA: Fila guardada exitosamente en bench.csv: " + linea);
+        } catch (IOException e) {
+            System.err.println("---> JAVA ERROR al escribir en bench.csv: " + e.getMessage());
+        }
+    }
+
+    private void iniciarProcesamientoVideo(String videoPath, int numThreads, MethodChannel.Result result) {
         new Thread(() -> {
             try {
                 Trace.beginSection("JAVA_PREPROCESAMIENTO");
 
-                // 1. extraccion
+                // 1. Extraccion nativa
                 long tiempoExtraccionInicio = System.currentTimeMillis();
                 List<String> frames = extraerFrames(videoPath);
                 long tiempoExtraccionFin = System.currentTimeMillis();
@@ -145,23 +175,41 @@ public class MainActivity extends FlutterActivity {
                     return;
                 }
 
-                // 2. procesamiento
+                // 2. Procesamiento ML nativo
                 long tiempoMLInicio = System.currentTimeMillis();
-                procesarFramesEnParalelo(frames);
+                List<Boolean> detecciones = procesarFramesEnParalelo(frames, numThreads);
                 long tiempoMLFin = System.currentTimeMillis();
 
-                // 3. mapa de tiempos en espanol
-                Map<String, Long> tiempos = new HashMap<>();
-                tiempos.put("extraccion", tiempoExtraccionFin - tiempoExtraccionInicio);
-                tiempos.put("ml", tiempoMLFin - tiempoMLInicio);
-                tiempos.put("total", (tiempoMLFin - tiempoMLInicio) + (tiempoExtraccionFin - tiempoExtraccionInicio));
-                tiempos.put("frames", (long) frames.size());
+                // 3. Conteo de caras detectadas
+                long carasDetectadas = 0;
+                for (Boolean ok : detecciones) {
+                    if (Boolean.TRUE.equals(ok)) {
+                        carasDetectadas++;
+                    }
+                }
 
-                // 4. respuesta a flutter
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    System.out.println("JAVA: Enviando datos: " + tiempos.toString());
-                    result.success(tiempos);
-                });
+                long tiempoExtraccion = tiempoExtraccionFin - tiempoExtraccionInicio;
+                long tiempoML = tiempoMLFin - tiempoMLInicio;
+                long tiempoTotal = tiempoExtraccion + tiempoML;
+                int totalFrames = frames.size();
+
+                // 4. Calculo de FPS Total
+                double fpsTotal = (tiempoTotal > 0 && totalFrames > 0)
+                        ? (totalFrames * 1000.0 / tiempoTotal)
+                        : 0.0;
+
+                String nombreVideo = new File(videoPath).getName();
+                String tecnologia = "Java (" + numThreads + " Threads)";
+
+                // 5. Escritura directa en disco en bench.csv desde Java
+                guardarEnCsv(nombreVideo, tecnologia, tiempoExtraccion, tiempoML, tiempoTotal, totalFrames, carasDetectadas, fpsTotal);
+
+                // 6. Respuesta limpia hacia Flutter
+                Map<String, Object> respuesta = new HashMap<>();
+                respuesta.put("status", "OK");
+                respuesta.put("total", tiempoTotal);
+
+                new Handler(Looper.getMainLooper()).post(() -> result.success(respuesta));
                 Trace.endSection();
             } catch (Exception e) {
                 new Handler(Looper.getMainLooper()).post(() ->
