@@ -43,7 +43,8 @@ public class NativeCameraView implements PlatformView {
     public static int framesCara = 0;
 
     public static MethodChannel.Result pendingResult;
-    private static final int TAMANO_LOTE = 25;
+    private static final int TAMANO_LOTE = 20;
+    private final int cantidadHilos = 1;
 
     private final FrameLayout contenedor;
     private final PreviewView vistaPrevia;
@@ -71,7 +72,6 @@ public class NativeCameraView implements PlatformView {
         contenedor.addView(vistaPrevia);
 
         buffer = new BufferDeFrames();
-        int cantidadHilos = 4;
         pool = new PoolDeDetectores(buffer, cantidadHilos); 
 
         ejecutorCamara = Executors.newSingleThreadExecutor();
@@ -205,6 +205,8 @@ public class NativeCameraView implements PlatformView {
             int carasTotales = pool.framesCara.get();
 
             Map<String, Object> stats = new HashMap<>();
+            stats.put("hilos", cantidadHilos);      
+            stats.put("lotes", TAMANO_LOTE);        
             stats.put("hardwareTotales", framesHardwareTotales);
             stats.put("enviadosRAM", framesEnviadosAlBuffer);
             stats.put("procesadosTotal", procesadosTotal);

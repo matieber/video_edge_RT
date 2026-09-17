@@ -111,10 +111,11 @@ void _iniciarTestLive() async {
       _isFlushing = false;
     });
 
-    // Extraemos TODAS las nuevas metricas
     TestRunner runner = TestRunner();
     await runner.procesarResultadosNativos(
         context, 
+        (stats['hilos'] ?? 1).toInt(),     // <--- hilos
+        (stats['lotes'] ?? 1).toInt(),     // <--- lotes
         60, 
         (stats['hardwareTotales'] ?? 0).toInt(),
         (stats['enviadosRAM'] ?? 0).toInt(),

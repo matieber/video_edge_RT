@@ -7,6 +7,8 @@ class TestRunner {
 
   Future<void> procesarResultadosNativos(
       BuildContext context, 
+      int hilos,
+      int lotes,
       int duracion, 
       int hardwareTotales, 
       int enRam,
@@ -17,10 +19,14 @@ class TestRunner {
       double tiempoVaciado) async {
     
     double fpsCamaraReal = hardwareTotales / duracion;
-    double fpsModeloStream = procesadosStream / duracion; // FPS mientras se grababa
+    double fpsModeloStream = procesadosStream / duracion;
+    double fpsVaciado = (tiempoVaciado > 0 && procesadosVaciado > 0)
+        ? (procesadosVaciado / tiempoVaciado)
+        : 0.0;
 
     String msjLog = """
     --- RESULTADOS EDGE RT ---
+    Configuracion: NV21 $hilos Hilos $lotes Lotes
     Duracion Stream: ${duracion}s
     Tiempo Vaciado: ${tiempoVaciado.toStringAsFixed(2)}s
     Fotos Sensor: $hardwareTotales
@@ -28,18 +34,31 @@ class TestRunner {
     Procesados Total: $procesadosTotal
     Rostros Detectados: $caras
     Proc. en Stream: $procesadosStream (FPS: ${fpsModeloStream.toStringAsFixed(2)})
-    Proc. en Vaciado: $procesadosVaciado
+    Proc. en Vaciado: $procesadosVaciado (FPS: ${fpsVaciado.toStringAsFixed(2)})
     -------------------------------------
     """;
     
     print(msjLog);
 
-    await _guardarEnCsv(duracion, hardwareTotales, enRam, procesadosTotal, caras, procesadosStream, procesadosVaciado, tiempoVaciado, fpsCamaraReal, fpsModeloStream);
+    await _guardarEnCsv(
+        hilos,
+        lotes,
+        duracion, 
+        hardwareTotales, 
+        enRam, 
+        procesadosTotal, 
+        caras, 
+        procesadosStream, 
+        procesadosVaciado, 
+        tiempoVaciado, 
+        fpsCamaraReal, 
+        fpsModeloStream,
+        fpsVaciado);
   }
 
   Future<void> _guardarEnCsv(
-      int duracion, int hardTotales, int ram, int procTot, int caras, 
-      int procStream, int procVaciado, double tiempoVac, double fpsCam, double fpsMod) async {
+      int hilos, int lotes, int duracion, int hardTotales, int ram, int procTot, int caras, 
+      int procStream, int procVaciado, double tiempoVac, double fpsCam, double fpsMod, double fpsVac) async {
     
     if (!await Permission.manageExternalStorage.isGranted) {
       await Permission.manageExternalStorage.request();
@@ -47,11 +66,12 @@ class TestRunner {
     
     final archivoCsv = File(rutaCsvLive);
     if (!await archivoCsv.exists()) {
-      await archivoCsv.writeAsString("Timestamp,Duracion_s,Disp_Hardware,Guardados_RAM,Procesados_Total,Caras_Detectadas,Proc_Stream,Proc_Vaciado,Tiempo_Vaciado_s,FPS_Camara,FPS_Modelo_Stream\n");
+      // Cabecera con Configuracion y FPS_Vaciado
+      await archivoCsv.writeAsString("Configuracion,Duracion_s,Disp_Hardware,Guardados_RAM,Procesados_Total,Caras_Detectadas,Proc_Stream,Proc_Vaciado,Tiempo_Vaciado_s,FPS_Camara,FPS_Modelo_Stream,FPS_Vaciado\n");
     }
 
-    String fechaHora = DateTime.now().toIso8601String();
-    String lineaDatos = "$fechaHora,$duracion,$hardTotales,$ram,$procTot,$caras,$procStream,$procVaciado,${tiempoVac.toStringAsFixed(2)},${fpsCam.toStringAsFixed(2)},${fpsMod.toStringAsFixed(2)}\n";
+    String configuracion = "NV21 $hilos Hilos $lotes Lotes";
+    String lineaDatos = "$configuracion,$duracion,$hardTotales,$ram,$procTot,$caras,$procStream,$procVaciado,${tiempoVac.toStringAsFixed(2)},${fpsCam.toStringAsFixed(2)},${fpsMod.toStringAsFixed(2)},${fpsVac.toStringAsFixed(2)}\n";
 
     await archivoCsv.writeAsString(lineaDatos, mode: FileMode.append);
   }
