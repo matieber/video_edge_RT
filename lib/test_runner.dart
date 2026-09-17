@@ -4,104 +4,66 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:capture_upload_video/VideoPreProcessor.dart';
-import 'package:capture_upload_video/video_checker.dart';
-import 'resultadoBenchmark.dart';
 
 class TestRunner {
   final String rutaBase = "/storage/emulated/0/Download/dataset/";
-  final String rutaCsv = "/storage/emulated/0/Download/dataset/resultados_benchmark.csv";
 
+  // Configura numThreads a 1, 4 u 8 segun la prueba a ejecutar
+  Future<void> correrTestAleatorio(BuildContext context, {required String nombreCarpeta, int numThreads = 4}) async {
+    print("Buscando videos en: $nombreCarpeta");
 
-  Future<void> correrTestAleatorio(BuildContext context, {required String nombreCarpeta}) async {
-      print("Buscando videos en: $nombreCarpeta");
+    if (!await Permission.manageExternalStorage.isGranted) {
+      await Permission.manageExternalStorage.request();
+    }
 
-      if (!await Permission.manageExternalStorage.isGranted) {
-        await Permission.manageExternalStorage.request();
-      }
+    final dir = Directory("$rutaBase$nombreCarpeta/");
 
-      final dir = Directory("$rutaBase$nombreCarpeta/");
-
-      if (!await dir.exists()) {
-        print("Error: La carpeta $nombreCarpeta no existe");
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No existe la carpeta $nombreCarpeta'))
-        );
-        return;
-      }
-
-      List<FileSystemEntity> videos = dir.listSync()
-          .where((file) => file.path.endsWith('.mp4'))
-          .toList();
-
-      if (videos.isEmpty) {
-        print("Error: Carpeta vacia");
-        return;
-      }
-
-      // preparo el archivo csv
-      final archivoCsv = File(rutaCsv);
-      if (!await archivoCsv.exists()) {
-        await archivoCsv.writeAsString(
-            "Video,Tecnologia,Tiempo_Extraccion_ms,Tiempo_ML_ms,Tiempo_Total_ms\n");
-      }
-
-      final random = Random();
-      final archivoVideo = videos[random.nextInt(videos.length)];
-      String nombreArchivo = archivoVideo.path
-          .split('/')
-          .last;
-
-      print("Video elegido: $nombreArchivo");
+    if (!await dir.exists()) {
+      print("Error: La carpeta $nombreCarpeta no existe");
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Procesando: $nombreArchivo'))
+          SnackBar(content: Text('No existe la carpeta $nombreCarpeta'))
       );
+      return;
+    }
 
-      //final dartChecker = FrameChecker();
-      final javaProcessor = VideoPreProcessor();
+    List<FileSystemEntity> videos = dir.listSync()
+        .where((file) => file.path.endsWith('.mp4'))
+        .toList();
 
-      await Future.delayed(const Duration(seconds: 45));
+    if (videos.isEmpty) {
+      print("Error: Carpeta vacia");
+      return;
+    }
 
-    /*
-      // --- TEST DART ---
-      print("--- Corriendo Dart ---");
-      final swDart = Stopwatch()
-        ..start();
-      try {
-        ResultadoBenchmark resultado = await dartChecker.preProcessVideo(
-            archivoVideo.path);
-        await _guardarEnCsv(archivoCsv, resultado);
-      } catch (e) {
-        print("Fallo Dart: $e");
-      } // -------------------------------
+    final random = Random();
+    final archivoVideo = videos[random.nextInt(videos.length)];
+    String nombreArchivo = archivoVideo.path.split('/').last;
 
-      swDart.stop();
-      */
-      // pausa para enfriar
-      //await Future.delayed(const Duration(seconds: 10));
+    print("Video elegido: $nombreArchivo");
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Procesando Java SharedMemory ($numThreads Threads): $nombreArchivo'))
+    );
 
+    final javaProcessor = VideoPreProcessor();
 
-      // --- TEST JAVA ---
-      print("--- Corriendo Java ---");
-      final swJava = Stopwatch()..start();
-      try {
-        ResultadoBenchmark? resultado = await javaProcessor.preProcessVideo(archivoVideo.path);
-        if (resultado != null) {
-          await _guardarEnCsv(archivoCsv, resultado);
-        }
-      } catch (e) {
-        print("Fallo Java: $e");
-      }
-      swJava.stop();
+    // Pausa breve de enfriamiento termico
+    await Future.delayed(const Duration(seconds: 2));
 
-      //dartChecker.dispose();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Datos guardados en resultados_benchmark.csv'))
+    print("--- Corriendo Java SharedMemory ($numThreads Threads) ---");
+    final swJava = Stopwatch()..start();
+    try {
+      // Invocamos Java, que procesa y guarda directamente en bench.csv
+      await javaProcessor.preProcessVideo(
+        archivoVideo.path,
+        numThreads: numThreads,
       );
-  }
+    } catch (e) {
+      print("Fallo Java: $e");
+    }
+    swJava.stop();
 
-  Future<void> _guardarEnCsv(File archivo, ResultadoBenchmark resultado) async {
-    await archivo.writeAsString("${resultado.generarLineaCsv()}\n", mode: FileMode.append);
-    print("Guardado en CSV: ${resultado.generarLineaCsv()}");
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Datos guardados en bench.csv'))
+    );
   }
 }
