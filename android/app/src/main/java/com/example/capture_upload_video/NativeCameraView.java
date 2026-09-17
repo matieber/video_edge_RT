@@ -162,7 +162,7 @@ public class NativeCameraView implements PlatformView {
     int width = imagen.getWidth();
     int height = imagen.getHeight();
 
-    // Creamos una única lista final para el buffer
+    // Creamos una unica lista final para el buffer
     byte[] nv21 = new byte[ySize + (width * height / 2)];
 
     // Copiamos el plano de brillo (Y)

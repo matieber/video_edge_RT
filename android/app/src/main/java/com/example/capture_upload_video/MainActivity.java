@@ -34,7 +34,6 @@ public class MainActivity extends FlutterActivity {
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
                 .setMethodCallHandler((call, result) -> {
                     if (call.method.equals("startBenchmark")) {
-                        // Ya no reseteamos variables aca, NativeCameraView lo hace solo al arrancar.
                         NativeCameraView.isBenchmarking = true;
                         result.success(null);
                     } 

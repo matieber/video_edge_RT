@@ -102,7 +102,7 @@ void _iniciarTestLive() async {
       _isFlushing = true;
     });
 
-    // Dart se va a quedar clavado en esta linea HASTA que Java termine el buffer
+    // Dart se va a quedar clavado en esta linea hasta que Java termine el buffer
     final Map<dynamic, dynamic> stats = await platform.invokeMethod('stopBenchmark');
 
     // Java termino, sacamos los carteles
@@ -114,8 +114,8 @@ void _iniciarTestLive() async {
     TestRunner runner = TestRunner();
     await runner.procesarResultadosNativos(
         context, 
-        (stats['hilos'] ?? 1).toInt(),     // <--- hilos
-        (stats['lotes'] ?? 1).toInt(),     // <--- lotes
+        (stats['hilos'] ?? 1).toInt(),     
+        (stats['lotes'] ?? 1).toInt(),     
         60, 
         (stats['hardwareTotales'] ?? 0).toInt(),
         (stats['enviadosRAM'] ?? 0).toInt(),
@@ -166,7 +166,7 @@ return Center(
                     border: Border.all(color: Colors.blue, width: 4),
                     // Sacamos el borderRadius de aca, el ClipOval hace el trabajo
                   ),
-                  // Volvemos a usar TU clipper original que estaba perfecto
+                  // Volvemos a usar clipper original
                   child: ClipOval(
                     clipper: clipper, 
                     child: const NativeCameraWidget(),
