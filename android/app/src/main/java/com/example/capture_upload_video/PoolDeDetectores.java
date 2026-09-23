@@ -21,15 +21,17 @@ public class PoolDeDetectores {
     private final BufferDeFrames buffer;
     private List<FaceMeshDetector> detectores;
     private final int cantidadHilos;
+    private final int tamanoLote;
     
     private volatile boolean estaCorriendo = false;
     
     public final AtomicInteger framesProcesados = new AtomicInteger(0);
     public final AtomicInteger framesCara = new AtomicInteger(0);
 
-    public PoolDeDetectores(BufferDeFrames buffer, int cantidadHilos) {
+    public PoolDeDetectores(BufferDeFrames buffer, int cantidadHilos, int tamanoLote) {
         this.buffer = buffer;
         this.cantidadHilos = cantidadHilos;
+        this.tamanoLote = tamanoLote;
     }
 
     public void iniciar() {
@@ -55,7 +57,7 @@ public class PoolDeDetectores {
     private void procesarCiclo(FaceMeshDetector detector, int idHilo) {
         while (estaCorriendo) {
             try {
-                FrameNativo frame = buffer.extraerSiguiente();
+                FrameNativo frame = buffer.extraerLote(this.tamanoLote);
 
                 InputImage imagen = InputImage.fromByteArray(
                         frame.datosNv21,
