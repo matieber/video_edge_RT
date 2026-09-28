@@ -10,12 +10,14 @@ import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult;
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker.FaceLandmarkerOptions;
+import com.google.mediapipe.tasks.core.Delegate;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+
 
 public class PoolDeDetectores {
     
@@ -49,6 +51,7 @@ public class PoolDeDetectores {
         // Configuracion base para cargar el modelo preentrenado localmente
         BaseOptions baseOptions = BaseOptions.builder()
                 .setModelAssetPath("modelos/face_landmarker.task")
+                .setDelegate(Delegate.GPU)
                 .build();
 
         // El modo VIDEO activa el seguimiento temporal entre cuadros cercanos

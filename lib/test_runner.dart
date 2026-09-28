@@ -70,7 +70,7 @@ class TestRunner {
       await archivoCsv.writeAsString("Configuracion,Duracion_s,Disp_Hardware,Guardados_RAM,Procesados_Total,Caras_Detectadas,Proc_Stream,Proc_Vaciado,Tiempo_Vaciado_s,FPS_Camara,FPS_Modelo_Stream,FPS_Vaciado\n");
     }
 
-    String configuracion = "NV21 $hilos Hilos $lotes Lotes";
+    String configuracion = "FaceLandmarker $hilos Hilos $lotes Lotes";
     String lineaDatos = "$configuracion,$duracion,$hardTotales,$ram,$procTot,$caras,$procStream,$procVaciado,${tiempoVac.toStringAsFixed(2)},${fpsCam.toStringAsFixed(2)},${fpsMod.toStringAsFixed(2)},${fpsVac.toStringAsFixed(2)}\n";
 
     await archivoCsv.writeAsString(lineaDatos, mode: FileMode.append);
