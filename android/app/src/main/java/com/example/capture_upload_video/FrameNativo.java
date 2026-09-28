@@ -1,15 +1,15 @@
 package com.example.capture_upload_video;
 
+import android.graphics.Bitmap;
+
 public class FrameNativo {
-    public final byte[] datosNv21;
-    public final int ancho;
-    public final int alto;
+    public final Bitmap bitmap;
+    public final long timestamp;
     public final int rotacion;
 
-    public FrameNativo(byte[] datosNv21, int ancho, int alto, int rotacion) {
-        this.datosNv21 = datosNv21;
-        this.ancho = ancho;
-        this.alto = alto;
+    public FrameNativo(Bitmap bitmap, long timestamp, int rotacion) {
+        this.bitmap = bitmap;
+        this.timestamp = timestamp;
         this.rotacion = rotacion;
     }
 }

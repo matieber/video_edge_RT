@@ -1,25 +1,28 @@
 package com.example.capture_upload_video;
 
+import android.content.Context;
 import android.util.Log;
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.facemesh.FaceMesh;
-import com.google.mlkit.vision.facemesh.FaceMeshDetection;
-import com.google.mlkit.vision.facemesh.FaceMeshDetector;
-import com.google.mlkit.vision.facemesh.FaceMeshDetectorOptions;
+
+import com.google.mediapipe.framework.image.BitmapImageBuilder;
+import com.google.mediapipe.framework.image.MPImage;
+import com.google.mediapipe.tasks.core.BaseOptions;
+import com.google.mediapipe.tasks.vision.core.RunningMode;
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker;
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult;
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker.FaceLandmarkerOptions;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class PoolDeDetectores {
     
+    private final Context contexto;
     private ExecutorService poolDeHilos;
     private final BufferDeFrames buffer;
-    private List<FaceMeshDetector> detectores;
+    private List<FaceLandmarker> detectores;
     private final int cantidadHilos;
     private final int tamanoLote;
     
@@ -28,7 +31,8 @@ public class PoolDeDetectores {
     public final AtomicInteger framesProcesados = new AtomicInteger(0);
     public final AtomicInteger framesCara = new AtomicInteger(0);
 
-    public PoolDeDetectores(BufferDeFrames buffer, int cantidadHilos, int tamanoLote) {
+    public PoolDeDetectores(Context contexto, BufferDeFrames buffer, int cantidadHilos, int tamanoLote) {
+        this.contexto = contexto;
         this.buffer = buffer;
         this.cantidadHilos = cantidadHilos;
         this.tamanoLote = tamanoLote;
@@ -42,43 +46,53 @@ public class PoolDeDetectores {
         this.poolDeHilos = Executors.newFixedThreadPool(cantidadHilos);
         this.detectores = new ArrayList<>();
 
-        FaceMeshDetectorOptions opciones = new FaceMeshDetectorOptions.Builder()
-                .setUseCase(FaceMeshDetectorOptions.FACE_MESH)
+        // Configuracion base para cargar el modelo preentrenado localmente
+        BaseOptions baseOptions = BaseOptions.builder()
+                .setModelAssetPath("modelos/face_landmarker.task")
+                .build();
+
+        // El modo VIDEO activa el seguimiento temporal entre cuadros cercanos
+        FaceLandmarkerOptions opciones = FaceLandmarkerOptions.builder()
+                .setBaseOptions(baseOptions)
+                .setRunningMode(RunningMode.VIDEO)
+                .setNumFaces(1)
                 .build();
 
         for (int i = 0; i < cantidadHilos; i++) {
-            FaceMeshDetector detector = FaceMeshDetection.getClient(opciones);
+            FaceLandmarker detector = FaceLandmarker.createFromOptions(contexto, opciones);
             detectores.add(detector);
             final int idHilo = i;
             poolDeHilos.execute(() -> procesarCiclo(detector, idHilo));
         }
     }
 
-    private void procesarCiclo(FaceMeshDetector detector, int idHilo) {
+    private void procesarCiclo(FaceLandmarker detector, int idHilo) {
         while (estaCorriendo) {
             try {
-                FrameNativo frame = buffer.extraerLote(this.tamanoLote);
+                // La extraccion en lote garantiza el orden cronologico de los frames devueltos
+                List<FrameNativo> lote = buffer.extraerLote(this.tamanoLote);
 
-                InputImage imagen = InputImage.fromByteArray(
-                        frame.datosNv21,
-                        frame.ancho,
-                        frame.alto,
-                        frame.rotacion,
-                        InputImage.IMAGE_FORMAT_NV21
-                );
+                Log.d("PoolDetectores", "Soy el hilo " + idHilo + " y agarre un lote de " + lote.size() + " frames.");
 
-                List<FaceMesh> rostros = Tasks.await(detector.process(imagen));
+                // Se procesa la secuencia para amortizar el costo de la red neuronal pesada
+                for (FrameNativo frame : lote) {
+                    
+                    Log.d("PoolDetectores", "Hilo " + idHilo + " procesando frame timestamp: " + frame.timestamp);
 
-                framesProcesados.incrementAndGet();
-                if (rostros != null && !rostros.isEmpty()) {
-                    framesCara.incrementAndGet();
+                    MPImage mpImage = new BitmapImageBuilder(frame.bitmap).build();
+
+                    // La llamada bloquea el hilo pero aprovecha la cache de deteccion previa
+                    FaceLandmarkerResult resultado = detector.detectForVideo(mpImage, frame.timestamp);
+
+                    framesProcesados.incrementAndGet();
+                    if (resultado != null && resultado.faceLandmarks() != null && !resultado.faceLandmarks().isEmpty()) {
+                        framesCara.incrementAndGet();
+                    }
                 }
 
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
-            } catch (ExecutionException e) {
-                Log.e("PoolDetectores", "Error de ejecución en hilo " + idHilo, e);
             } catch (Exception e) {
                 Log.e("PoolDetectores", "Error general en hilo " + idHilo, e);
             }
@@ -91,7 +105,7 @@ public class PoolDeDetectores {
             poolDeHilos.shutdownNow(); 
         }
         if (detectores != null) {
-            for (FaceMeshDetector d : detectores) {
+            for (FaceLandmarker d : detectores) {
                 d.close();
             }
         }

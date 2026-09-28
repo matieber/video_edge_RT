@@ -1,6 +1,6 @@
 class ResultadoBenchmark {
   final String nombreVideo;
-  final String tecnologia; // "Isolates Dart" o "Hilos Java"
+  final String tecnologia; // 
   final int tiempoExtraccion;
   final int tiempoML;
   final int tiempoTotal;

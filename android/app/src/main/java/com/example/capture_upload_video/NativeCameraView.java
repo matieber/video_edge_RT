@@ -1,6 +1,7 @@
 package com.example.capture_upload_video;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -43,8 +44,8 @@ public class NativeCameraView implements PlatformView {
     public static int framesCara = 0;
 
     public static MethodChannel.Result pendingResult;
-    private static final int TAMANO_LOTE = 1;
-    private final int cantidadHilos = 1;
+    private static final int TAMANO_LOTE = 10; // Ajustado para aprovechar lotes con MediaPipe
+    private final int cantidadHilos = 4;
 
     private final FrameLayout contenedor;
     private final PreviewView vistaPrevia;
@@ -72,7 +73,8 @@ public class NativeCameraView implements PlatformView {
         contenedor.addView(vistaPrevia);
 
         buffer = new BufferDeFrames();
-        pool = new PoolDeDetectores(buffer, cantidadHilos, TAMANO_LOTE); 
+        // Se inyecta el contexto necesario para instanciar FaceLandmarker
+        pool = new PoolDeDetectores(contexto, buffer, cantidadHilos, TAMANO_LOTE); 
 
         ejecutorCamara = Executors.newSingleThreadExecutor();
         iniciarCamara();
@@ -87,7 +89,9 @@ public class NativeCameraView implements PlatformView {
                 Preview preview = new Preview.Builder().build();
                 preview.setSurfaceProvider(vistaPrevia.getSurfaceProvider());
 
+                // Se delega al framework la conversion a RGBA_8888 para evitar calculos manuales costosos o utilizar otra lib
                 ImageAnalysis.Builder builderAnalisis = new ImageAnalysis.Builder()
+                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST);
 
                 Camera2Interop.Extender ext = new Camera2Interop.Extender(builderAnalisis);
@@ -111,7 +115,7 @@ public class NativeCameraView implements PlatformView {
                         if (isBenchmarking) {
                             if (esPrimerFrameDelBenchmark) { 
                                 buffer.limpiarTodo();
-                                Log.d("EDGE_BENCH", "START_TEST|1 consumidor continuo - buffering NV21");
+                                Log.d("EDGE_BENCH", "START_TEST|1 consumidor continuo - buffering Bitmap");
                                 framesHardwareTotales = 0;
                                 framesEnviadosAlBuffer = 0;
                                 framesProcesadosStream = 0;
@@ -121,12 +125,14 @@ public class NativeCameraView implements PlatformView {
                             }
 
                             int rotacion = imagenProxy.getImageInfo().getRotationDegrees();
-                            int ancho = imagenProxy.getWidth();
-                            int alto = imagenProxy.getHeight();
+                            // El timestamp es vital para el algoritmo de tracking de MediaPipe
+                            long timestamp = imagenProxy.getImageInfo().getTimestamp() / 1000000; 
 
-                            byte[] nv21 = yuv420ToNv21(imagenProxy);
+                            ByteBuffer bufferRgba = imagenProxy.getPlanes()[0].getBuffer();
+                            Bitmap bitmap = Bitmap.createBitmap(imagenProxy.getWidth(), imagenProxy.getHeight(), Bitmap.Config.ARGB_8888);
+                            bitmap.copyPixelsFromBuffer(bufferRgba);
 
-                            buffer.agregarFrame(new FrameNativo(nv21, ancho, alto, rotacion));
+                            buffer.agregarFrame(new FrameNativo(bitmap, timestamp, rotacion));
                             framesEnviadosAlBuffer++;
                             
                         } else if (!esPrimerFrameDelBenchmark) {
@@ -149,47 +155,8 @@ public class NativeCameraView implements PlatformView {
         }, ContextCompat.getMainExecutor(contexto));
     }
 
-    private byte[] yuv420ToNv21(ImageProxy imagen) {
-    ImageProxy.PlaneProxy yPlane = imagen.getPlanes()[0];
-    ImageProxy.PlaneProxy uPlane = imagen.getPlanes()[1];
-    ImageProxy.PlaneProxy vPlane = imagen.getPlanes()[2];
-
-    ByteBuffer yBuffer = yPlane.getBuffer();
-    ByteBuffer uBuffer = uPlane.getBuffer();
-    ByteBuffer vBuffer = vPlane.getBuffer();
-
-    int ySize = yBuffer.remaining();
-    int width = imagen.getWidth();
-    int height = imagen.getHeight();
-
-    // Creamos una unica lista final para el buffer
-    byte[] nv21 = new byte[ySize + (width * height / 2)];
-
-    // Copiamos el plano de brillo (Y)
-    yBuffer.get(nv21, 0, ySize);
-
-    int vRowStride = vPlane.getRowStride();
-    int vPixelStride = vPlane.getPixelStride();
-    int uRowStride = uPlane.getRowStride();
-    int uPixelStride = uPlane.getPixelStride();
-
-    int pos = ySize;
-    int halfHeight = height / 2;
-    int halfWidth = width / 2;
-
-    // Leemos directo sin crear listas auxiliares intermedias
-    for (int row = 0; row < halfHeight; row++) {
-        int vRowOffset = row * vRowStride;
-        int uRowOffset = row * uRowStride;
-        for (int col = 0; col < halfWidth; col++) {
-            nv21[pos++] = vBuffer.get(vRowOffset + (col * vPixelStride));
-            nv21[pos++] = uBuffer.get(uRowOffset + (col * uPixelStride));
-        }
-    }
-    return nv21;
-}
-
     private void vaciarBufferYResponder(long inicioVaciadoMillis) {
+        // Logica de vaciado original sin cambios
         try {
             while (buffer.obtenerTamano() > 0) {
                 Thread.sleep(100);              
@@ -215,7 +182,7 @@ public class NativeCameraView implements PlatformView {
             stats.put("procesadosVaciado", procesadosVaciado);
             stats.put("tiempoVaciado", tiempoVaciadoSegundos);
             
-            Log.d("EDGE_BENCH", "END_TEST|1 consumidor NV21|" + framesHardwareTotales + "|" + carasTotales);
+            Log.d("EDGE_BENCH", "END_TEST|1 consumidor Bitmap|" + framesHardwareTotales + "|" + carasTotales);
 
             if (pendingResult != null) {
                 new Handler(Looper.getMainLooper()).post(() -> {

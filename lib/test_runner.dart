@@ -26,7 +26,7 @@ class TestRunner {
 
     String msjLog = """
     --- RESULTADOS EDGE RT ---
-    Configuracion: NV21 $hilos Hilos $lotes Lotes
+    Configuracion: FaceLandmarker MediaPipe $hilos Hilos $lotes Lotes
     Duracion Stream: ${duracion}s
     Tiempo Vaciado: ${tiempoVaciado.toStringAsFixed(2)}s
     Fotos Sensor: $hardwareTotales
