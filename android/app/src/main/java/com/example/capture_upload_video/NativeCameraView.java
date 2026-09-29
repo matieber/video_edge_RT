@@ -43,8 +43,8 @@ public class NativeCameraView implements PlatformView {
     public static int framesCara = 0;
 
     public static MethodChannel.Result pendingResult;
-    private static final int TAMANO_LOTE = 1;
-    private final int cantidadHilos = 1;
+    private static final int TAMANO_LOTE = 10;
+    private final int cantidadHilos = 4;
 
     private final FrameLayout contenedor;
     private final PreviewView vistaPrevia;

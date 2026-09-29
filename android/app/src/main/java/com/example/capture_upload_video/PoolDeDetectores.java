@@ -57,28 +57,30 @@ public class PoolDeDetectores {
     private void procesarCiclo(FaceMeshDetector detector, int idHilo) {
         while (estaCorriendo) {
             try {
-                FrameNativo frame = buffer.extraerLote(this.tamanoLote);
+                List<FrameNativo> lote = buffer.extraerLote(this.tamanoLote);
 
-                InputImage imagen = InputImage.fromByteArray(
-                        frame.datosNv21,
-                        frame.ancho,
-                        frame.alto,
-                        frame.rotacion,
-                        InputImage.IMAGE_FORMAT_NV21
-                );
+                for (FrameNativo frame : lote) {
+                    InputImage imagen = InputImage.fromByteArray(
+                            frame.datosNv21,
+                            frame.ancho,
+                            frame.alto,
+                            frame.rotacion,
+                            InputImage.IMAGE_FORMAT_NV21
+                    );
 
-                List<FaceMesh> rostros = Tasks.await(detector.process(imagen));
+                    List<FaceMesh> rostros = Tasks.await(detector.process(imagen));
 
-                framesProcesados.incrementAndGet();
-                if (rostros != null && !rostros.isEmpty()) {
-                    framesCara.incrementAndGet();
+                    framesProcesados.incrementAndGet();
+                    if (rostros != null && !rostros.isEmpty()) {
+                        framesCara.incrementAndGet();
+                    }
                 }
 
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             } catch (ExecutionException e) {
-                Log.e("PoolDetectores", "Error de ejecución en hilo " + idHilo, e);
+                Log.e("PoolDetectores", "Error de ejecucion en hilo " + idHilo, e);
             } catch (Exception e) {
                 Log.e("PoolDetectores", "Error general en hilo " + idHilo, e);
             }
