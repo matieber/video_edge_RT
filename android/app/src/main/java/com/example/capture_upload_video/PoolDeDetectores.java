@@ -1,6 +1,7 @@
 package com.example.capture_upload_video;
 
 import android.content.Context;
+import android.os.Trace;
 import android.util.Log;
 
 import com.google.mediapipe.framework.image.BitmapImageBuilder;
@@ -16,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
-
 
 public class PoolDeDetectores {
     
@@ -45,13 +46,20 @@ public class PoolDeDetectores {
         framesProcesados.set(0);
         framesCara.set(0);
         
-        this.poolDeHilos = Executors.newFixedThreadPool(cantidadHilos);
+        // Fabrica de hilos personalizada para identificar los hilos en la traza de Perfetto
+        this.poolDeHilos = Executors.newFixedThreadPool(cantidadHilos, new ThreadFactory() {
+            private int contador = 0;
+            @Override
+            public Thread newThread(Runnable r) {
+                return new Thread(r, "MP-Consumidor-" + (contador++));
+            }
+        });
         this.detectores = new ArrayList<>();
 
         // Configuracion base para cargar el modelo preentrenado localmente
         BaseOptions baseOptions = BaseOptions.builder()
                 .setModelAssetPath("modelos/face_landmarker.task")
-                .setDelegate(Delegate.GPU)
+                //.setDelegate(Delegate.GPU)
                 .build();
 
         // El modo VIDEO activa el seguimiento temporal entre cuadros cercanos
@@ -72,8 +80,10 @@ public class PoolDeDetectores {
     private void procesarCiclo(FaceLandmarker detector, int idHilo) {
         while (estaCorriendo) {
             try {
-                // La extraccion en lote garantiza el orden cronologico de los frames devueltos
+                // Bloque 1: Medicion de tiempo de espera del lote en el buffer
+                Trace.beginSection("EsperaBuffer_Hilo_" + idHilo);
                 List<FrameNativo> lote = buffer.extraerLote(this.tamanoLote);
+                Trace.endSection();
 
                 Log.d("PoolDetectores", "Soy el hilo " + idHilo + " y agarre un lote de " + lote.size() + " frames.");
 
@@ -82,15 +92,18 @@ public class PoolDeDetectores {
                     
                     Log.d("PoolDetectores", "Hilo " + idHilo + " procesando frame timestamp: " + frame.timestamp);
 
+                    // Bloque 2: Medicion de tiempo de inferencia de la red neuronal
+                    Trace.beginSection("Inferencia_MP_Hilo_" + idHilo);
+                    
                     MPImage mpImage = new BitmapImageBuilder(frame.bitmap).build();
-
-                    // La llamada bloquea el hilo pero aprovecha la cache de deteccion previa
                     FaceLandmarkerResult resultado = detector.detectForVideo(mpImage, frame.timestamp);
 
                     framesProcesados.incrementAndGet();
                     if (resultado != null && resultado.faceLandmarks() != null && !resultado.faceLandmarks().isEmpty()) {
                         framesCara.incrementAndGet();
                     }
+                    
+                    Trace.endSection();
                 }
 
             } catch (InterruptedException e) {
