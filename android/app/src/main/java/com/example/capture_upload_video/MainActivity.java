@@ -17,7 +17,7 @@ public class MainActivity extends FlutterActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        
+
         // Solicitamos el permiso de camara nativamente al sistema operativo
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
@@ -36,12 +36,12 @@ public class MainActivity extends FlutterActivity {
                     if (call.method.equals("startBenchmark")) {
                         NativeCameraView.isBenchmarking = true;
                         result.success(null);
-                    } 
+                    }
                     else if (call.method.equals("stopBenchmark")) {
                         NativeCameraView.isBenchmarking = false;
                         // Le pasamos el result a NativeCameraView para que responda despues del vaciado
                         NativeCameraView.pendingResult = result;
-                    } 
+                    }
                     else {
                         result.notImplemented();
                     }

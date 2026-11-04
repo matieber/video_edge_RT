@@ -123,7 +123,16 @@ void _iniciarTestLive() async {
         (stats['caras'] ?? 0).toInt(),
         (stats['procesadosStream'] ?? 0).toInt(),
         (stats['procesadosVaciado'] ?? 0).toInt(),
-        (stats['tiempoVaciado'] ?? 0).toDouble()
+        (stats['tiempoVaciado'] ?? 0).toDouble(),
+        // Iteracion 1: Nuevos campos de telemetria
+        (stats['variacionExposicionMs'] ?? 0).toDouble(),
+        (stats['variacionIso'] ?? 0).toInt(),
+        (stats['bytesTotalesRoi'] ?? 0).toInt(),
+        (stats['kbPorSegundoPorRegion'] ?? 0).toDouble(),
+        (stats['tiempoPromedioExtraccionMs'] ?? 0).toDouble(),
+        // Iteracion 3: Metricas de escritura a disco
+        (stats['tiempoEscrituraDiscoMs'] ?? 0).toDouble(),
+        (stats['framesEscritosDisco'] ?? 0).toInt(),
     );
   }
 
@@ -263,13 +272,13 @@ return Center(
         },
       ),
       const SizedBox(height: 50),
-      const Text("Configuración de Benchmark",
+      const Text("Configuracion de Benchmark",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 20),
       const Padding(
         padding: EdgeInsets.all(20.0),
         child: Text(
-          "El test nativo en vivo ahora se ejecuta desde la pestaña 'Record' (botón rojo) para previsualizar la cámara nativa en tiempo real.",
+          "El test nativo en vivo ahora se ejecuta desde la pestana 'Record' (boton rojo) para previsualizar la camara nativa en tiempo real.",
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey),
         ),

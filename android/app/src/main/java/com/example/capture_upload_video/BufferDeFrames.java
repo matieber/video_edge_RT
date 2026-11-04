@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
 
 public class BufferDeFrames {
-    
+
     private final LinkedBlockingQueue<FrameNativo> colaDeFrames;
 
     public BufferDeFrames() {
