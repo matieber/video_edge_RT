@@ -10,6 +10,7 @@ import 'package:confirm_dialog/confirm_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:developer' as developer;
 import 'VideoPage.dart';
+import 'energy_test_page.dart';
 
 class CameraPage extends StatefulWidget {
   const CameraPage({super.key});
@@ -137,7 +138,7 @@ class _CameraPageState extends State<CameraPage> {
       return _getRecordPage();
     }
     if (_currentIndex == 1) {
-      return _getLightPage();
+      return const EnergyTestPage();
     }
     return _getConfigurationPage();
   }
@@ -246,8 +247,8 @@ class _CameraPageState extends State<CameraPage> {
               label: 'Record',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.light_mode_outlined),
-              label: 'Light',
+              icon: Icon(Icons.bolt),
+              label: 'Test',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.fact_check),
