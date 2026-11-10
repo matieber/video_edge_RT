@@ -253,26 +253,35 @@ class FrameChecker{
   }
 
   /// Ejecuta el pipeline de inferencia para la prueba energética (Etapa 2.3):
-  /// Extrae frames, ejecuta inferencia FaceMesh en isolates, elimina los frames temporales
-  /// y cronometra el tiempo total de procesamiento en segundos (T_proc_s), calculando frames y fps.
+  /// Extrae frames en temp_frames/ sobrescribiendo cíclicamente los archivos (-y),
+  /// ejecuta inferencia FaceMesh en 8 isolates y cronometra de forma estricta (Extracción + ML = T_proc_s).
+  /// No se realiza ningún borrado inter-iteración para no penalizar la batería ni los FPS.
   Future<ProcessingResult> processVideoForEnergyTest(String videoFilePath) async {
     print("[FrameChecker] Iniciando procesamiento para prueba energética: $videoFilePath");
-    final stopwatch = Stopwatch()..start();
 
-    // 1. Extracción de frames con FFmpeg
-    var framesPaths = await extractFrames(videoFilePath);
+    final String baseDir = await getDownloadDirectory();
+    final String tempFramesDir = '${baseDir}temp_frames/';
 
-    // 2. Inferencia ML en Isolate
+    // 1. Extracción de frames con FFmpeg (sobrescritura continua -y)
+    final stopwatchExtraccion = Stopwatch()..start();
+    var framesPaths = await extractFrames(videoFilePath, targetDirectory: tempFramesDir);
+    stopwatchExtraccion.stop();
+    final int tiempoExtraccionMs = stopwatchExtraccion.elapsedMilliseconds;
+
+    // 2. Inferencia ML en Isolate (cronometrada por separado)
     final int totalFrames = framesPaths.length;
     final List<Future<List<bool>>> futures = [];
     final rootIsolateToken = RootIsolateToken.instance!;
 
+    final stopwatchML = Stopwatch()..start();
     int parts = 8; // 8 isolates en paralelo
     int partSize = totalFrames > 0 ? (totalFrames / parts).ceil() : 0;
 
     for (int i = 0; i < parts; i++) {
       int lower = i * partSize;
-      int upper = ((i + 1) * partSize).clamp(0, framesPaths.length) - 1;
+      if (lower >= totalFrames) break;
+      int upper = ((i + 1) * partSize).clamp(0, totalFrames) - 1;
+      if (lower > upper) break;
 
       final completer = Completer<List<bool>>();
       final receivePort = ReceivePort();
@@ -289,32 +298,50 @@ class FrameChecker{
     }
 
     final List<List<bool>> resultadosPorIsolate = await Future.wait(futures);
+    stopwatchML.stop();
+    final int tiempoMlMs = stopwatchML.elapsedMilliseconds;
 
     int totalCaras = 0;
     for (var lista in resultadosPorIsolate) {
       totalCaras += lista.where((d) => d).length;
     }
 
-    // 3. Eliminar frames temporales para no saturar memoria secundaria
-    for (final framePath in framesPaths) {
-      try {
-        final f = File(framePath);
-        if (await f.exists()) {
-          await f.delete();
-        }
-      } catch (_) {}
-    }
-
-    stopwatch.stop();
-    final double tProcSeconds = stopwatch.elapsedMilliseconds / 1000.0;
+    // 3. T_proc estricto: Extracción + ML (idéntico a la app original de devsetup)
+    final int tiempoTotalMs = tiempoExtraccionMs + tiempoMlMs;
+    final double tProcSeconds = tiempoTotalMs / 1000.0;
     final double fps = tProcSeconds > 0 ? (totalFrames / tProcSeconds) : 0.0;
-    print(
-        "[FrameChecker] Fin T_proc: frames=$totalFrames, caras=$totalCaras, T_proc_s=${tProcSeconds.toStringAsFixed(3)}s, FPS=${fps.toStringAsFixed(2)} (frames eliminados)");
+
+    print("====================== [FrameChecker] T_PROC ======================");
+    print("Frames Totales:        $totalFrames");
+    print("Caras Detectadas:      $totalCaras");
+    print("Tiempo Extracción:     $tiempoExtraccionMs ms (${(tiempoExtraccionMs / 1000.0).toStringAsFixed(3)} s)");
+    print("Tiempo ML:             $tiempoMlMs ms (${(tiempoMlMs / 1000.0).toStringAsFixed(3)} s)");
+    print("T_proc Total (Ext+ML): $tiempoTotalMs ms (${tProcSeconds.toStringAsFixed(3)} s)");
+    print("FPS Efectivo:          ${fps.toStringAsFixed(2)} FPS");
+    print("Modo de almacenamiento: Sobrescritura continua en temp_frames/ (sin borrado inter-iteración)");
+    print("===================================================================");
+
     return ProcessingResult(
       tProcSeconds: tProcSeconds,
       totalFrames: totalFrames,
       fps: fps,
     );
+  }
+
+  /// Limpieza final de la carpeta temp_frames/ al concluir la totalidad de la prueba (Estado 4).
+  /// Se ejecuta después de registrar batt_end en el CSV para no impactar en las mediciones de consumo.
+  Future<void> cleanTempFrames() async {
+    try {
+      final String baseDir = await getDownloadDirectory();
+      final dir = Directory('${baseDir}temp_frames/');
+      if (await dir.exists()) {
+        print("[FrameChecker] Limpieza final de temp_frames post-prueba...");
+        await dir.delete(recursive: true);
+        print("[FrameChecker] temp_frames eliminado con éxito.");
+      }
+    } catch (e) {
+      print("[FrameChecker] Error al limpiar temp_frames en limpieza final: $e");
+    }
   }
 
   Future<void> _guardarMetricasEnCsv({
@@ -390,12 +417,16 @@ class FrameChecker{
       print('frame ${framenro}: ${faceCountFilterValue}');
     }
 
-  Future<List<String>> extractFrames(String videoFilePath) async {
+  Future<List<String>> extractFrames(String videoFilePath, {String? targetDirectory}) async {
     List<String> ret = List.empty(growable: true);
     await requestPermission(Permission.manageExternalStorage);
-    final String directory = await getDownloadDirectory();
+    final String directory = targetDirectory ?? await getDownloadDirectory();
+    final dirObj = Directory(directory);
+    if (!await dirObj.exists()) {
+      await dirObj.create(recursive: true);
+    }
 
-    var command = '-i ${videoFilePath} -f image2 ${directory}img-%04d.$FRAME_EXTENSION';
+    var command = '-y -i ${videoFilePath} -f image2 ${directory}img-%04d.$FRAME_EXTENSION';
 
     await FFmpegKit.execute(command).then((session) async {
       final returnCode = await session.getReturnCode();

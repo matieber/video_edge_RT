@@ -115,6 +115,9 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
         return;
       }
 
+      // Asegurar que la carpeta temporal de frames esté limpia antes de iniciar la prueba
+      await FrameChecker().cleanTempFrames();
+
       // 1. Consultar porcentaje entero de batería al sistema (batt_start)
       final int battStart = await _battery.batteryLevel;
 
@@ -213,30 +216,27 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Cantidad de iteraciones:',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                DropdownButton<int>(
-                  value: _selectedIterations,
-                  items: const [
-                    DropdownMenuItem(value: 32, child: Text('32 (Prueba completa spec)')),
-                    DropdownMenuItem(value: 4, child: Text('4 (1 ciclo V1..V4)')),
-                    DropdownMenuItem(value: 3, child: Text('3 (Prueba rápida V1..V3)')),
-                    DropdownMenuItem(value: 1, child: Text('1 (Prueba mínima solo V1)')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _selectedIterations = val;
-                      });
-                    }
-                  },
-                ),
+            DropdownButtonFormField<int>(
+              value: _selectedIterations,
+              decoration: const InputDecoration(
+                labelText: 'Cantidad de iteraciones',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.repeat),
+              ),
+              isExpanded: true,
+              items: const [
+                DropdownMenuItem(value: 32, child: Text('32 (Prueba completa spec)')),
+                DropdownMenuItem(value: 4, child: Text('4 (1 ciclo V1..V4)')),
+                DropdownMenuItem(value: 3, child: Text('3 (Prueba rápida V1..V3)')),
+                DropdownMenuItem(value: 1, child: Text('1 (Prueba mínima solo V1)')),
               ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _selectedIterations = val;
+                  });
+                }
+              },
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
@@ -395,6 +395,10 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
           debugPrint('[TEST ENERGIA] [Iteración $k] Fila final registrada en CSV. batt_start=${widget.battStart}, batt_end=$_battEnd, battLevelDrops=$_battLevelDrops');
         }
       }
+
+      // Limpieza final post-prueba: se eliminan los frames temporales habiendo ya registrado batt_end
+      // para dejar el almacenamiento limpio sin alterar las métricas de consumo de la prueba.
+      await _frameChecker.cleanTempFrames();
 
       // Restaurar brillo y finalizar Estado 3 -> Estado 4
       await _screenBrightness.resetScreenBrightness();
