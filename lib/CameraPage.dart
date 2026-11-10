@@ -25,7 +25,7 @@ class _CameraPageState extends State<CameraPage> {
   Light? _light;
   StreamSubscription? _subscription;
   MyClipper clipper = MyClipper();
-  final int RECORDING_MAX_SECS = 15;
+  final int RECORDING_MAX_SECS = 60;
   late int _countDownSeconds;
   late int currFrame = 0;
 

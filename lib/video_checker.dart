@@ -175,7 +175,11 @@ class FrameChecker{
     final List<Future<List<bool>>> futures = [];
     final rootIsolateToken = RootIsolateToken.instance!;
 
-    int parts = 1; // o la cantidad de isolates deseada
+    int parts = 8; // 8 isolates configurados para procesamiento en paralelo
+    if (framesPaths.isEmpty) {
+      print("No se encontraron frames para procesar.");
+      return;
+    }
     int partSize = (framesPaths.length / parts).ceil();
 
     // 2. Tiempo de ML 
@@ -183,7 +187,9 @@ class FrameChecker{
 
     for (int i = 0; i < parts; i++) {
       int lower = i * partSize;
+      if (lower >= framesPaths.length) break;
       int upper = ((i + 1) * partSize).clamp(0, framesPaths.length) - 1;
+      if (lower > upper) break;
 
       final completer = Completer<List<bool>>();
       final receivePort = ReceivePort();
@@ -236,6 +242,10 @@ class FrameChecker{
     print("====================== RESULTADOS ======================");
     print("Frames Totales: $totalFrames");
     print("Caras Detectadas: $totalCarasDetectadas (${tasaDeteccion.toStringAsFixed(1)}%)");
+    print("Tiempo Extracción: ${tiempoExtraccionMs} ms");
+    print("Tiempo ML: ${tiempoMlMs} ms");
+    print("Tiempo Total: ${tiempoTotalMs} ms");
+    print("FPS Total: ${framePorSegundo.toStringAsFixed(2)}");
     print("Métricas guardadas exitosamente en bench.csv");
     print("========================================================");
   }
