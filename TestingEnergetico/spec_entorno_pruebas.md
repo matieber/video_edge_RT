@@ -185,7 +185,7 @@ Los archivos deben almacenarse en el directorio público de Descargas (`Download
 
 ### 5.2. Esquema de Columnas del CSV
 
-Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamente las siguientes $9$ columnas (tiempos expresados en segundos con $3$ decimales, usando punto `.` como separador decimal):
+Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamente las siguientes $11$ columnas (tiempos expresados en segundos con $3$ decimales, usando punto `.` como separador decimal):
 
 | Columna | Tipo | Descripción | 
 | ----- | ----- | ----- | 
@@ -195,6 +195,8 @@ Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamen
 | `T_proc_s` | Decimal (`0.000`) | Tiempo de procesamiento en segundos (IA diferida en Flutter; captura + MediaPipe en vivo en Java). | 
 | `T_transf_s` | Decimal (`0.000`) | Tiempo de transferencia de red en segundos hasta recibir `HTTP 200 OK`. | 
 | `T_iter_s` | Decimal (`0.000`) | Tiempo total de la iteración: $T_{\text{iter}} = T_{\text{grab}} + T_{\text{proc}} + T_{\text{transf}}$. | 
+| `frames_proc` | Entero | Cantidad de frames totales procesados en la etapa de inferencia. | 
+| `fps` | Decimal (`0.00`) | Tasa efectiva de procesamiento en cuadros por segundo ($\text{frames\_proc} / T_{\text{proc}}$). | 
 | `batt_start` | Entero ($0 \dots 100$) | Porcentaje de batería al iniciar la prueba (registrado en todas las filas como referencia). | 
 | `batt_end` | Entero o `-` | En las filas $1$ a $31$ se escribe `-`. En la fila $32$ se escribe el porcentaje de batería final. | 
 | `battLevelDrops` | Entero o `-` | En las filas $1$ a $31$ se escribe `-`. En la fila $32$ se escribe la diferencia $\text{batt\_start} - \text{batt\_end}$. | 
@@ -202,23 +204,21 @@ Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamen
 #### Ejemplo de salida CSV esperada (Versión Flutter):
 
 ```
-iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,batt_start,batt_end,battLevelDrops
-1,V1,60.002,14.320,3.410,77.732,100,-,-
-2,V2,60.001,14.510,3.290,77.801,100,-,-
+iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops
+1,V1,60.002,14.320,3.410,77.732,1800,125.70,100,-,-
+2,V2,60.001,14.510,3.290,77.801,1800,124.05,100,-,-
 ...
-32,V4,60.003,14.890,3.502,78.395,100,88,12
-
+32,V4,60.003,14.890,3.502,78.395,1800,120.89,100,88,12
 ```
 
 #### Ejemplo de salida CSV esperada (Versión Java-MediaPipe):
 
 ```
-iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,batt_start,batt_end,battLevelDrops
-1,V1,0.000,60.412,0.185,60.597,100,-,-
-2,V2,0.000,60.398,0.192,60.590,100,-,-
+iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops
+1,V1,0.000,60.412,0.185,60.597,1800,29.79,100,-,-
+2,V2,0.000,60.398,0.192,60.590,1800,29.80,100,-,-
 ...
-32,V4,0.000,60.450,0.210,60.660,100,91,9
-
+32,V4,0.000,60.450,0.210,60.660,1800,29.78,100,91,9
 ```
 
 ### 5.3. Fórmula de Post-Procesamiento para Consumo Energético ($WSE_{Joules}$)

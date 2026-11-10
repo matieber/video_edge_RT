@@ -19,6 +19,18 @@ import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'dart:developer' as developer;
 import 'dart:isolate';
 
+class ProcessingResult {
+  final double tProcSeconds;
+  final int totalFrames;
+  final double fps;
+
+  const ProcessingResult({
+    required this.tProcSeconds,
+    required this.totalFrames,
+    required this.fps,
+  });
+}
+
 class FrameChecker{
 
   //face detection filter: true indicates that the frame contains a face while
@@ -175,7 +187,7 @@ class FrameChecker{
     final List<Future<List<bool>>> futures = [];
     final rootIsolateToken = RootIsolateToken.instance!;
 
-    int parts = 1; // o la cantidad de isolates deseada
+    int parts = 8; // 8 isolates para paralelizar en los núcleos de CPU
     int partSize = (framesPaths.length / parts).ceil();
 
     // 2. Tiempo de ML 
@@ -238,6 +250,71 @@ class FrameChecker{
     print("Caras Detectadas: $totalCarasDetectadas (${tasaDeteccion.toStringAsFixed(1)}%)");
     print("Métricas guardadas exitosamente en bench.csv");
     print("========================================================");
+  }
+
+  /// Ejecuta el pipeline de inferencia para la prueba energética (Etapa 2.3):
+  /// Extrae frames, ejecuta inferencia FaceMesh en isolates, elimina los frames temporales
+  /// y cronometra el tiempo total de procesamiento en segundos (T_proc_s), calculando frames y fps.
+  Future<ProcessingResult> processVideoForEnergyTest(String videoFilePath) async {
+    print("[FrameChecker] Iniciando procesamiento para prueba energética: $videoFilePath");
+    final stopwatch = Stopwatch()..start();
+
+    // 1. Extracción de frames con FFmpeg
+    var framesPaths = await extractFrames(videoFilePath);
+
+    // 2. Inferencia ML en Isolate
+    final int totalFrames = framesPaths.length;
+    final List<Future<List<bool>>> futures = [];
+    final rootIsolateToken = RootIsolateToken.instance!;
+
+    int parts = 8; // 8 isolates en paralelo
+    int partSize = totalFrames > 0 ? (totalFrames / parts).ceil() : 0;
+
+    for (int i = 0; i < parts; i++) {
+      int lower = i * partSize;
+      int upper = ((i + 1) * partSize).clamp(0, framesPaths.length) - 1;
+
+      final completer = Completer<List<bool>>();
+      final receivePort = ReceivePort();
+      await Isolate.spawn(
+        isolateFunction,
+        [receivePort.sendPort, framesPaths, lower, upper, rootIsolateToken],
+        debugName: 'Procesamiento-$i',
+      );
+      receivePort.listen((message) {
+        completer.complete(message as List<bool>);
+        receivePort.close();
+      });
+      futures.add(completer.future);
+    }
+
+    final List<List<bool>> resultadosPorIsolate = await Future.wait(futures);
+
+    int totalCaras = 0;
+    for (var lista in resultadosPorIsolate) {
+      totalCaras += lista.where((d) => d).length;
+    }
+
+    // 3. Eliminar frames temporales para no saturar memoria secundaria
+    for (final framePath in framesPaths) {
+      try {
+        final f = File(framePath);
+        if (await f.exists()) {
+          await f.delete();
+        }
+      } catch (_) {}
+    }
+
+    stopwatch.stop();
+    final double tProcSeconds = stopwatch.elapsedMilliseconds / 1000.0;
+    final double fps = tProcSeconds > 0 ? (totalFrames / tProcSeconds) : 0.0;
+    print(
+        "[FrameChecker] Fin T_proc: frames=$totalFrames, caras=$totalCaras, T_proc_s=${tProcSeconds.toStringAsFixed(3)}s, FPS=${fps.toStringAsFixed(2)} (frames eliminados)");
+    return ProcessingResult(
+      tProcSeconds: tProcSeconds,
+      totalFrames: totalFrames,
+      fps: fps,
+    );
   }
 
   Future<void> _guardarMetricasEnCsv({
