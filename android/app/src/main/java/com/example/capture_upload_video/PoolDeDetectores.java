@@ -132,15 +132,11 @@ public class PoolDeDetectores {
         while (estaCorriendo) {
             try {
                 List<FrameNativo> lote = buffer.extraerLote(this.tamanoLote);
-                
-                Log.d(TAG, "Soy el hilo " + idHilo + " y agarre un lote de " + lote.size() + " frames.");
 
                 // Se procesa la secuencia frame a frame
                 for (FrameNativo frame : lote) {
                     MPImage mpImage = null;
                     try {
-                        Log.d(TAG, "Hilo " + idHilo + " procesando frame timestamp: " + frame.timestamp);
-
                         mpImage = new BitmapImageBuilder(frame.bitmap).build();
                         FaceLandmarkerResult resultado = detector.detect(mpImage);
 
@@ -202,11 +198,6 @@ public class PoolDeDetectores {
                                         || (coordX + anchoRegion) > anchoBitmap
                                         || (coordY + altoRegion) > altoBitmap) {
                                     todasLasRegionesValidas = false;
-                                    Log.d(TAG, "Hilo " + idHilo + " frame ts=" + frame.timestamp
-                                            + " region " + indiceRegion + " fuera de encuadre"
-                                            + " [x=" + coordX + " y=" + coordY
-                                            + " w=" + anchoRegion + " h=" + altoRegion
-                                            + " bmpW=" + anchoBitmap + " bmpH=" + altoBitmap + "]");
                                     break;
                                 }
 

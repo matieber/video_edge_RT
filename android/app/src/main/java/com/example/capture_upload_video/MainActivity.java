@@ -42,6 +42,24 @@ public class MainActivity extends FlutterActivity {
                         // Le pasamos el result a NativeCameraView para que responda despues del vaciado
                         NativeCameraView.pendingResult = result;
                     }
+                    else if (call.method.equals("procesarVideoEnergia")) {
+                        String videoPath = call.argument("videoPath");
+                        String outputBinPath = call.argument("outputBinPath");
+                        int hilos = call.argument("hilos") != null ? (int) call.argument("hilos") : 4;
+                        int lotes = call.argument("lotes") != null ? (int) call.argument("lotes") : 10;
+
+                        new Thread(() -> {
+                            try {
+                                InyectorVideoMediaPipe inyector = new InyectorVideoMediaPipe(
+                                        getApplicationContext(), videoPath, outputBinPath, hilos, lotes
+                                );
+                                java.util.Map<String, Object> stats = inyector.ejecutar();
+                                runOnUiThread(() -> result.success(stats));
+                            } catch (Exception e) {
+                                runOnUiThread(() -> result.error("ERROR_PROCESAMIENTO", e.getMessage(), null));
+                            }
+                        }).start();
+                    }
                     else {
                         result.notImplemented();
                     }

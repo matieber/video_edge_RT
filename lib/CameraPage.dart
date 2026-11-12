@@ -7,6 +7,7 @@ import 'package:light/light.dart';
 import 'package:confirm_dialog/confirm_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:capture_upload_video/test_runner.dart';
+import 'pagina_prueba_energia_java.dart';
 
 class CameraPage extends StatefulWidget {
   const CameraPage({super.key});
@@ -30,6 +31,11 @@ class _CameraPageState extends State<CameraPage> {
   Timer? _timer;
 
   void _onTabTapped(int index) {
+    if (index == 1) {
+      stopListening();
+    } else if (_currentIndex == 1 && index != 1) {
+      startListening();
+    }
     setState(() {
       _currentIndex = index;
     });
@@ -152,7 +158,7 @@ void _iniciarTestLive() async {
       return _getRecordPage();
     }
     if (_currentIndex == 1) {
-      return _getLightPage();
+      return const PaginaPruebaEnergiaJava();
     }
     return _getConfigurationPage();
   }
@@ -310,8 +316,8 @@ return Center(
               label: 'Record',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.light_mode_outlined),
-              label: 'Light',
+              icon: Icon(Icons.bolt),
+              label: 'Test Energía',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.fact_check),
