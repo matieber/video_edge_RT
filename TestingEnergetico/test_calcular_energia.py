@@ -116,6 +116,17 @@ class TestCalculoEnergia(unittest.TestCase):
         self.assertAlmostEqual(delta, -2079.0, places=1)
         self.assertAlmostEqual((delta / wse_flut) * 100, -25.0, places=1)
 
+    def test_tam_transf_mb_metricas(self):
+        """Valida la lectura y cálculo de throughput cuando tam_transf_mb está presente."""
+        csv_path = BASE_DIR / "resultados_flutter.csv"
+        if csv_path.exists():
+            res = leer_y_analizar_csv(str(csv_path), 5000.0, 3.86)
+            tr = res.get("transferencia_red", {})
+            self.assertTrue(tr.get("disponible"))
+            self.assertAlmostEqual(tr["tam_transf_prom_mb"], 88.58, places=2)
+            self.assertGreater(tr["vel_media_mbs"], 0.0)
+            self.assertGreater(tr["vel_media_mbps"], 0.0)
+
     def test_csv_faltan_columnas(self):
         """Valida que un CSV con columnas faltantes lance ValueError explícito."""
         with tempfile.NamedTemporaryFile("w", delete=False, suffix=".csv") as tmp:

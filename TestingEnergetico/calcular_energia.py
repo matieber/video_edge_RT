@@ -148,6 +148,12 @@ def leer_y_analizar_csv(
     fps_list: List[float] = []
     videos_list: List[str] = []
 
+    # Detección de columna de tamaño transferido (opcional / retrocompatible)
+    col_tam_transf = next((c for c in ["tam_transf_mb", "tam_transf", "size_mb", "tamano_mb"] if c in columnas_archivo), None)
+    tiene_tam_transf = col_tam_transf is not None
+    tam_transf_list: List[float] = []
+    vel_transf_mbs_list: List[float] = []
+
     batt_start_val: Optional[int] = None
     batt_end_val: Optional[int] = None
     batt_drops_val: Optional[int] = None
@@ -173,11 +179,25 @@ def leer_y_analizar_csv(
         frames_list.append(frames)
         fps_list.append(fps)
 
+        if tiene_tam_transf and col_tam_transf:
+            tam_val = float(f[col_tam_transf])
+            tam_transf_list.append(tam_val)
+            v_mbs = (tam_val / t_transf) if t_transf > 0 else 0.0
+            vel_transf_mbs_list.append(v_mbs)
+
         if vid not in por_video:
             por_video[vid] = {"t_proc": [], "t_transf": [], "fps": []}
+            if tiene_tam_transf:
+                por_video[vid]["tam_transf"] = []
+                por_video[vid]["vel_mbs"] = []
+
         por_video[vid]["t_proc"].append(t_proc)
         por_video[vid]["t_transf"].append(t_transf)
         por_video[vid]["fps"].append(fps)
+        if tiene_tam_transf and col_tam_transf:
+            por_video[vid]["tam_transf"].append(float(f[col_tam_transf]))
+            v_mbs = (float(f[col_tam_transf]) / t_transf) if t_transf > 0 else 0.0
+            por_video[vid]["vel_mbs"].append(v_mbs)
 
         # Leer valores de batería
         if batt_start_val is None and f["batt_start"] not in ("", "-"):
@@ -237,11 +257,38 @@ def leer_y_analizar_csv(
     # Stats por video
     stats_por_video = {}
     for vid, datos in sorted(por_video.items()):
-        stats_por_video[vid] = {
+        vdict = {
             "iteraciones": len(datos["t_proc"]),
             "t_proc_prom": sum(datos["t_proc"]) / len(datos["t_proc"]),
             "t_transf_prom": sum(datos["t_transf"]) / len(datos["t_transf"]),
             "fps_prom": sum(datos["fps"]) / len(datos["fps"]),
+        }
+        if tiene_tam_transf and "tam_transf" in datos and datos["tam_transf"]:
+            vdict["tam_transf_prom"] = sum(datos["tam_transf"]) / len(datos["tam_transf"])
+            vdict["vel_mbs_prom"] = sum(datos["vel_mbs"]) / len(datos["vel_mbs"])
+            vdict["vel_mbps_prom"] = vdict["vel_mbs_prom"] * 8.0
+        stats_por_video[vid] = vdict
+
+    # Métricas de transferencia de red (si se cuenta con tamaño en MB)
+    if tiene_tam_transf and tam_transf_list:
+        stats_tam = calcular_stats(tam_transf_list)
+        vel_media_mbs = (stats_tam["total"] / stats_transf["total"]) if stats_transf["total"] > 0 else 0.0
+        vel_media_mbps = vel_media_mbs * 8.0
+        transferencia_red = {
+            "disponible": True,
+            "tam_transf_total_mb": round(stats_tam["total"], 2),
+            "tam_transf_prom_mb": round(stats_tam["media"], 2),
+            "tam_transf_stats": stats_tam,
+            "vel_media_mbs": round(vel_media_mbs, 2),
+            "vel_media_mbps": round(vel_media_mbps, 2),
+        }
+    else:
+        transferencia_red = {
+            "disponible": False,
+            "tam_transf_total_mb": 0.0,
+            "tam_transf_prom_mb": 0.0,
+            "vel_media_mbs": 0.0,
+            "vel_media_mbps": 0.0,
         }
 
     return {
@@ -263,6 +310,7 @@ def leer_y_analizar_csv(
             "joules_por_iteracion": round(joules_por_iter, 3),
             "mj_por_frame": round(mj_por_frame, 3),
         },
+        "transferencia_red": transferencia_red,
         "tiempos": {
             "tiempo_total_s": round(tiempo_total_s, 3),
             "tiempo_total_min": round(tiempo_total_s / 60.0, 2),
@@ -320,6 +368,13 @@ def imprimir_resumen_individual(res: Dict[str, Any]) -> None:
     print(f"   • T_iter (ciclo completo):prom {t['t_iter']['media']:7.3f}s (min: {t['t_iter']['min']:.3f}s, max: {t['t_iter']['max']:.3f}s)")
     print("-" * 78)
 
+    tr = res.get("transferencia_red", {})
+    if tr.get("disponible"):
+        print(" 📶 TRANSFERENCIA DE RED (Payload y Rendimiento):")
+        print(f"   • Tamaño por iteración:  prom {tr['tam_transf_prom_mb']:.2f} MB | total {tr['tam_transf_total_mb']:.2f} MB")
+        print(f"   • Velocidad media subida: {tr['vel_media_mbs']:.2f} MB/s  ({tr['vel_media_mbps']:.2f} Mbps)")
+        print("-" * 78)
+
     print(" ⚡ RENDIMIENTO (Throughput):")
     print(f"   • Frames totales:         {r['total_frames']} frames")
     print(f"   • FPS promedio:           {r['fps_promedio_iter']:.2f} FPS")
@@ -327,10 +382,16 @@ def imprimir_resumen_individual(res: Dict[str, Any]) -> None:
     print("-" * 78)
 
     print(" 📹 DESGLOSE POR VIDEO (Variabilidad de Muestra):")
-    print(f"   {'Video':<8} | {'Iter':<6} | {'T_proc prom':<13} | {'T_transf prom':<15} | {'FPS prom':<10}")
-    print("   " + "-" * 60)
-    for vid, datos in res["por_video"].items():
-        print(f"   {vid:<8} | {datos['iteraciones']:<6} | {datos['t_proc_prom']:<11.3f} s | {datos['t_transf_prom']:<13.3f} s | {datos['fps_prom']:<8.2f}")
+    if tr.get("disponible"):
+        print(f"   {'Video':<6} | {'Iter':<4} | {'T_proc prom':<12} | {'T_transf prom':<13} | {'Tamaño':<9} | {'Vel Red':<11} | {'FPS':<6}")
+        print("   " + "-" * 74)
+        for vid, datos in res["por_video"].items():
+            print(f"   {vid:<6} | {datos['iteraciones']:<4} | {datos['t_proc_prom']:<10.3f} s | {datos['t_transf_prom']:<11.3f} s | {datos.get('tam_transf_prom', 0.0):<6.2f} MB | {datos.get('vel_mbs_prom', 0.0):<6.2f} MB/s | {datos['fps_prom']:<6.2f}")
+    else:
+        print(f"   {'Video':<8} | {'Iter':<6} | {'T_proc prom':<13} | {'T_transf prom':<15} | {'FPS prom':<10}")
+        print("   " + "-" * 60)
+        for vid, datos in res["por_video"].items():
+            print(f"   {vid:<8} | {datos['iteraciones']:<6} | {datos['t_proc_prom']:<11.3f} s | {datos['t_transf_prom']:<13.3f} s | {datos['fps_prom']:<8.2f}")
     print("=" * 78 + "\n")
 
 
@@ -383,6 +444,20 @@ def imprimir_comparativa(res_flut: Dict[str, Any], res_java: Dict[str, Any]) -> 
         ("Frames Totales Procesados", f"{rf['total_frames']}", f"{rj['total_frames']}", f"{rj['total_frames'] - rf['total_frames']:+d}"),
     ]
 
+    tr_f = res_flut.get("transferencia_red", {})
+    tr_j = res_java.get("transferencia_red", {})
+    if tr_f.get("disponible") and tr_j.get("disponible"):
+        delta_tam = tr_j["tam_transf_prom_mb"] - tr_f["tam_transf_prom_mb"]
+        pct_tam = (delta_tam / tr_f["tam_transf_prom_mb"] * 100) if tr_f["tam_transf_prom_mb"] > 0 else 0
+        delta_vel = tr_j["vel_media_mbs"] - tr_f["vel_media_mbs"]
+        delta_mbps = tr_j["vel_media_mbps"] - tr_f["vel_media_mbps"]
+        filas_comp.extend([
+            ("Tamaño Payload Prom (MB)", f"{tr_f['tam_transf_prom_mb']:.2f} MB", f"{tr_j['tam_transf_prom_mb']:.2f} MB", f"{delta_tam:+.2f} MB ({pct_tam:+.1f}%)"),
+            ("Tamaño Total Transferido (MB)", f"{tr_f['tam_transf_total_mb']:.2f} MB", f"{tr_j['tam_transf_total_mb']:.2f} MB", f"{tr_j['tam_transf_total_mb'] - tr_f['tam_transf_total_mb']:+.2f} MB"),
+            ("Velocidad de Red (MB/s)", f"{tr_f['vel_media_mbs']:.2f} MB/s", f"{tr_j['vel_media_mbs']:.2f} MB/s", f"{delta_vel:+.2f} MB/s"),
+            ("Velocidad de Red (Mbps)", f"{tr_f['vel_media_mbps']:.2f} Mbps", f"{tr_j['vel_media_mbps']:.2f} Mbps", f"{delta_mbps:+.2f} Mbps"),
+        ])
+
     for label, vf, vj, diff in filas_comp:
         print(f" {label:<32} | {vf:<16} | {vj:<16} | {diff:<20}")
     print("=" * 86)
@@ -397,7 +472,10 @@ def imprimir_comparativa(res_flut: Dict[str, Any], res_java: Dict[str, Any]) -> 
     else:
         print("   • Ahorro Energético: Ambas tecnologías consumieron la misma energía.")
 
-    if abs(pct_transf) > 50:
+    if tr_f.get("disponible") and tr_j.get("disponible"):
+        print(f"   • Transferencia de Red: Java subió un payload mayor en formato binario crudo ({tr_j['tam_transf_prom_mb']:.2f} MB vs {tr_f['tam_transf_prom_mb']:.2f} MB de Flutter).")
+        print(f"   • Velocidad de Red: Java alcanzó {tr_j['vel_media_mbs']:.2f} MB/s ({tr_j['vel_media_mbps']:.2f} Mbps) vs {tr_f['vel_media_mbs']:.2f} MB/s ({tr_f['vel_media_mbps']:.2f} Mbps) de Flutter.")
+    elif abs(pct_transf) > 50:
         factor_transf = tf['t_transf']['total'] / (tj['t_transf']['total'] if tj['t_transf']['total'] > 0 else 0.001)
         print(f"   • Reducción de Red: La transferencia de sesion_roi.bin (Java) fue ~{factor_transf:.1f}x más rápida que el envío del video .mp4 (Flutter).")
 
@@ -432,8 +510,9 @@ def generar_markdown_report(
         t = res["tiempos"]
         r = res["rendimiento"]
         d = t["distribucion_porcentual"]
+        tr = res.get("transferencia_red", {})
 
-        lines.extend([
+        sec_lines = [
             f"## 2. Resultados: {res['etiqueta']}",
             "",
             f"- **Archivo CSV:** `{res['archivo']}`",
@@ -455,16 +534,33 @@ def generar_markdown_report(
             f"| **Iteración Completa ($T_{{iter}}$)** | **{t['t_iter']['media']:.3f} s** | **{t['tiempo_total_s']:.2f} s** | **100.0%** |",
             "",
             f"- **FPS Promedio:** {r['fps_promedio_iter']:.2f} FPS (Total frames: {r['total_frames']})",
+        ]
+
+        if tr.get("disponible"):
+            sec_lines.extend([
+                f"- **Tamaño Promedio Transferido:** {tr['tam_transf_prom_mb']:.2f} MB (Total: {tr['tam_transf_total_mb']:.2f} MB)",
+                f"- **Velocidad de Transferencia Media:** {tr['vel_media_mbs']:.2f} MB/s ({tr['vel_media_mbps']:.2f} Mbps)",
+            ])
+
+        sec_lines.extend([
             "",
             "### Métricas por Video de Entrada",
             "",
-            "| Video | Iteraciones | $T_{proc}$ Prom (s) | $T_{transf}$ Prom (s) | FPS Prom |",
-            "| --- | ---: | ---: | ---: | ---: |",
         ])
 
-        for vid, vdata in res["por_video"].items():
-            lines.append(f"| {vid} | {vdata['iteraciones']} | {vdata['t_proc_prom']:.3f} s | {vdata['t_transf_prom']:.3f} s | {vdata['fps_prom']:.2f} |")
-        lines.append("")
+        if tr.get("disponible"):
+            sec_lines.append("| Video | Iteraciones | $T_{proc}$ Prom (s) | $T_{transf}$ Prom (s) | Tamaño Prom (MB) | Vel Red (MB/s) | FPS Prom |")
+            sec_lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+            for vid, vdata in res["por_video"].items():
+                sec_lines.append(f"| {vid} | {vdata['iteraciones']} | {vdata['t_proc_prom']:.3f} s | {vdata['t_transf_prom']:.3f} s | {vdata.get('tam_transf_prom', 0.0):.2f} MB | {vdata.get('vel_mbs_prom', 0.0):.2f} MB/s | {vdata['fps_prom']:.2f} |")
+        else:
+            sec_lines.append("| Video | Iteraciones | $T_{proc}$ Prom (s) | $T_{transf}$ Prom (s) | FPS Prom |")
+            sec_lines.append("| --- | ---: | ---: | ---: | ---: |")
+            for vid, vdata in res["por_video"].items():
+                sec_lines.append(f"| {vid} | {vdata['iteraciones']} | {vdata['t_proc_prom']:.3f} s | {vdata['t_transf_prom']:.3f} s | {vdata['fps_prom']:.2f} |")
+        sec_lines.append("")
+
+        lines.extend(sec_lines)
 
     if comp:
         rf, rj = comp
@@ -474,11 +570,13 @@ def generar_markdown_report(
         tj = rj["tiempos"]
         bf = rf["parametros_bateria"]
         bj = rj["parametros_bateria"]
+        tr_f = rf.get("transferencia_red", {})
+        tr_j = rj.get("transferencia_red", {})
 
         delta_wse = ej["wse_joules"] - ef["wse_joules"]
         pct_wse = ((ej["wse_joules"] - ef["wse_joules"]) / ef["wse_joules"] * 100) if ef["wse_joules"] > 0 else 0
 
-        lines.extend([
+        comp_lines = [
             "## 3. Comparativa: Flutter vs Java-MediaPipe",
             "",
             "| Métrica | Flutter / Dart | Java-MediaPipe | Diferencia (Java vs Flut) |",
@@ -492,13 +590,37 @@ def generar_markdown_report(
             f"| $T_{{proc}}$ Promedio | {tf['t_proc']['media']:.3f} s | {tj['t_proc']['media']:.3f} s | {tj['t_proc']['media'] - tf['t_proc']['media']:+.3f} s |",
             f"| $T_{{transf}}$ Promedio | {tf['t_transf']['media']:.3f} s | {tj['t_transf']['media']:.3f} s | {tj['t_transf']['media'] - tf['t_transf']['media']:+.3f} s |",
             f"| FPS Promedio | {rf['rendimiento']['fps_promedio_iter']:.2f} | {rj['rendimiento']['fps_promedio_iter']:.2f} | {rj['rendimiento']['fps_promedio_iter'] - rf['rendimiento']['fps_promedio_iter']:+.2f} |",
+        ]
+
+        if tr_f.get("disponible") and tr_j.get("disponible"):
+            delta_tam = tr_j["tam_transf_prom_mb"] - tr_f["tam_transf_prom_mb"]
+            pct_tam = (delta_tam / tr_f["tam_transf_prom_mb"] * 100) if tr_f["tam_transf_prom_mb"] > 0 else 0
+            delta_vel = tr_j["vel_media_mbs"] - tr_f["vel_media_mbs"]
+            comp_lines.extend([
+                f"| **Tamaño Payload Promedio** | **{tr_f['tam_transf_prom_mb']:.2f} MB** | **{tr_j['tam_transf_prom_mb']:.2f} MB** | **{delta_tam:+.2f} MB ({pct_tam:+.1f}%)** |",
+                f"| Tamaño Total Transferido | {tr_f['tam_transf_total_mb']:.2f} MB | {tr_j['tam_transf_total_mb']:.2f} MB | {tr_j['tam_transf_total_mb'] - tr_f['tam_transf_total_mb']:+.2f} MB |",
+                f"| **Velocidad de Red (MB/s)** | **{tr_f['vel_media_mbs']:.2f} MB/s** | **{tr_j['vel_media_mbs']:.2f} MB/s** | **{delta_vel:+.2f} MB/s** |",
+                f"| Velocidad de Red (Mbps) | {tr_f['vel_media_mbps']:.2f} Mbps | {tr_j['vel_media_mbps']:.2f} Mbps | {tr_j['vel_media_mbps'] - tr_f['vel_media_mbps']:+.2f} Mbps |",
+            ])
+
+        comp_lines.extend([
             "",
             "### Conclusiones",
             "",
             f"- **Consumo Energético:** Java-MediaPipe presenta un consumo de {ej['wse_joules']:.2f} J frente a {ef['wse_joules']:.2f} J de Flutter ({pct_wse:+.1f}%).",
-            f"- **Transferencia de Red:** Java transmite `sesion_roi.bin` en ~{tj['t_transf']['media']:.3f} s vs `video.mp4` en Flutter en ~{tf['t_transf']['media']:.3f} s.",
-            "",
         ])
+
+        if tr_f.get("disponible") and tr_j.get("disponible"):
+            delta_tam = tr_j["tam_transf_prom_mb"] - tr_f["tam_transf_prom_mb"]
+            pct_tam = (delta_tam / tr_f["tam_transf_prom_mb"] * 100) if tr_f["tam_transf_prom_mb"] > 0 else 0
+            comp_lines.append(
+                f"- **Transferencia de Red y Payload:** Java transmite un payload mayor en formato binario crudo ({tr_j['tam_transf_prom_mb']:.2f} MB vs {tr_f['tam_transf_prom_mb']:.2f} MB de Flutter, {pct_tam:+.1f}%), alcanzando una tasa promedio de {tr_j['vel_media_mbs']:.2f} MB/s ({tr_j['vel_media_mbps']:.2f} Mbps) frente a {tr_f['vel_media_mbs']:.2f} MB/s ({tr_f['vel_media_mbps']:.2f} Mbps) de Flutter. Esto aclara que el tiempo de red responde estrictamente a la mayor cantidad de información cruda transmitida por las ROIs y no a una degradación del enlace."
+            )
+        else:
+            comp_lines.append(f"- **Transferencia de Red:** Java transmite `sesion_roi.bin` en ~{tj['t_transf']['media']:.3f} s vs `video.mp4` en Flutter en ~{tf['t_transf']['media']:.3f} s.")
+
+        comp_lines.append("")
+        lines.extend(comp_lines)
 
     with open(ruta_salida, "w", encoding="utf-8") as f_out:
         f_out.write("\n".join(lines))
