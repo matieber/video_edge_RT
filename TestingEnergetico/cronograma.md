@@ -61,10 +61,10 @@ flowchart LR
 
 ### Fase 4 — Post-procesamiento y validación
 
-| # | Tarea | Descripción | Entregable verificable |
-|---|-------|-------------|----------------------|
-| **4.1** | Script de cálculo de energía | Script (Python o similar) que lea un CSV de resultados, tome `battLevelDrops` de la fila 32, reciba `battMAh` y `battVoltage` como parámetros, y calcule $WSE_{Joules}$ con la fórmula de la spec. | Ejecutar con datos de ejemplo y verificar resultado numérico correcto. |
-| **4.2** | Prueba de integración en laboratorio | Seguir el checklist de la sección 6 de la spec: preparar videos, servidor, WiFi 5GHz, batería al 100%, ejecutar una corrida real con cada app. | Obtener 2 CSVs válidos (Flutter y Java) y calcular WSE para ambos. |
+| # | Tarea | Descripción | Entregable verificable | Estado |
+|---|-------|-------------|----------------------|--------|
+| **4.1** | Script de cálculo de energía | Script (Python o similar) que lea un CSV de resultados, tome `battLevelDrops` de la fila 32, reciba `battMAh` y `battVoltage` como parámetros, y calcule $WSE_{Joules}$ con la fórmula de la spec. Soporta análisis individual, comparativa Flutter vs Java, exportación a Markdown/JSON y tests unitarios. | Ejecutar con datos de ejemplo y verificar resultado numérico correcto. (`calcular_energia.py` y `test_calcular_energia.py`). | ✅ **Completado y Verificado** |
+| **4.2** | Prueba de integración en laboratorio | Seguir el checklist de la sección 6 de la spec: preparar videos, servidor, WiFi 5GHz, batería al 100%, ejecutar una corrida real con cada app. Documentado en `guia_laboratorio.md` y asistido por `traer_resultados.sh`. | Obtener 2 CSVs válidos (Flutter y Java) y calcular WSE para ambos. | ⏳ **Listo para toma de datos en dispositivo** |
 
 ---
 
