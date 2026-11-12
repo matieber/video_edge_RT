@@ -1,0 +1,4 @@
+iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops
+1,V1,0.000,62.357,29.843,92.200,1819,29.17,100,-,-
+2,V2,0.000,61.910,32.060,93.970,1820,29.40,100,-,-
+3,V3,0.000,61.663,21.373,83.036,1818,29.48,100,99,1
