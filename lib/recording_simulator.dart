@@ -1,92 +1,55 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 
 class RecordingSimulator {
-  /// Simula la grabación de 60 segundos leyendo bloques de 1s de sourceVideo
-  /// y escribiéndolos a temp_recording.mp4, según la sección 4.2.1 de la spec.
+  /// Graba con la cámara real durante [durationSeconds] (por defecto 60s)
+  /// reproduciendo fielmente la etapa de captura de la solución original (devsetup),
+  /// detiene el cronómetro de T_grab y luego descarta (elimina) el archivo temporal
+  /// fuera del cronómetro para continuar el flujo con el video pregrabado V_i.
   static Future<double> simulate({
-    required File sourceVideo,
-    required String tempDirPath,
-    void Function(int secondElapsed)? onTick,
+    required CameraController cameraController,
+    int durationSeconds = 60,
   }) async {
-    if (!await sourceVideo.exists()) {
-      throw FileSystemException(
-        'El archivo de video de entrada no existe',
-        sourceVideo.path,
-      );
+    if (!cameraController.value.isInitialized) {
+      throw StateError('CameraController no está inicializado');
     }
 
-    final int fileSize = await sourceVideo.length();
-    if (fileSize == 0) {
-      throw FileSystemException(
-        'El archivo de video está vacío (0 bytes)',
-        sourceVideo.path,
-      );
+    if (cameraController.value.isRecordingVideo) {
+      try {
+        final XFile prev = await cameraController.stopVideoRecording();
+        final File prevFile = File(prev.path);
+        if (await prevFile.exists()) {
+          await prevFile.delete();
+        }
+      } catch (_) {}
     }
-
-    final int chunkSize = fileSize ~/ 60; // floor(fileSize / 60)
-    final File tempFile = File('$tempDirPath/temp_recording.mp4');
-
-    if (await tempFile.exists()) {
-      await tempFile.delete();
-    }
-
-    final RandomAccessFile rafRead = await sourceVideo.open(mode: FileMode.read);
-    final RandomAccessFile rafWrite = await tempFile.open(mode: FileMode.write);
 
     final Stopwatch stopwatch = Stopwatch()..start();
-    final Completer<double> completer = Completer<double>();
 
-    int secondsElapsed = 0;
-    Timer? timer;
+    await cameraController.prepareForVideoRecording();
+    await cameraController.startVideoRecording();
 
-    timer = Timer.periodic(const Duration(seconds: 1), (t) async {
-      secondsElapsed++;
+    await Future.delayed(Duration(seconds: durationSeconds));
 
-      try {
-        final int currentPos = await rafRead.position();
-        if (currentPos + chunkSize <= fileSize) {
-          final Uint8List chunk = await rafRead.read(chunkSize);
-          await rafWrite.writeFrom(chunk);
-          await rafWrite.flush();
-        } else {
-          final int remaining = fileSize - currentPos;
-          if (remaining > 0) {
-            final Uint8List chunk = await rafRead.read(remaining);
-            await rafWrite.writeFrom(chunk);
-            await rafWrite.flush();
-          }
-        }
-      } catch (e) {
-        debugPrint('[RecordingSimulator] Error en segundo $secondsElapsed: $e');
+    final XFile recordedFile = await cameraController.stopVideoRecording();
+    stopwatch.stop();
+
+    final double tGrabSeconds = stopwatch.elapsedMilliseconds / 1000.0;
+
+    // Se elimina el archivo grabado fuera del cronómetro para no afectar T_grab ni T_proc
+    try {
+      final File tempVideo = File(recordedFile.path);
+      if (await tempVideo.exists()) {
+        await tempVideo.delete();
       }
+    } catch (e) {
+      debugPrint('[RecordingSimulator] Error al descartar archivo temporal: $e');
+    }
 
-      if (onTick != null) {
-        onTick(secondsElapsed);
-      }
-
-      if (secondsElapsed >= 60) {
-        t.cancel();
-        stopwatch.stop();
-
-        try {
-          await rafRead.close();
-          await rafWrite.close();
-          if (await tempFile.exists()) {
-            await tempFile.delete();
-          }
-        } catch (e) {
-          debugPrint('[RecordingSimulator] Error al limpiar archivos: $e');
-        }
-
-        final double tGrabSeconds = stopwatch.elapsedMilliseconds / 1000.0;
-        debugPrint(
-            '[RecordingSimulator] Simulación completada: T_grab_s = ${tGrabSeconds.toStringAsFixed(3)}s');
-        completer.complete(tGrabSeconds);
-      }
-    });
-
-    return completer.future;
+    debugPrint(
+        '[RecordingSimulator] Grabación real completada y descartada: T_grab_s = ${tGrabSeconds.toStringAsFixed(3)}s');
+    return tGrabSeconds;
   }
 }
