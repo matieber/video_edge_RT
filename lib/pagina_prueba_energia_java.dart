@@ -120,8 +120,13 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
       // 2. Crear archivo CSV de salida (resultados_java.csv) y escribir encabezados
       final String rutaDirectorio = await _obtenerDirectorioAlmacenamiento();
       final File archivoCsv = File('$rutaDirectorio/resultados_java.csv');
+      if (await archivoCsv.exists()) {
+        try {
+          await archivoCsv.delete();
+        } catch (_) {}
+      }
       const String cabeceraCsv =
-          'iteracion,video_id,tam_transf_mb,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops\n';
+          'iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops\n';
       await archivoCsv.writeAsString(cabeceraCsv, mode: FileMode.write, flush: true);
 
       // 3. Activar FLAG_KEEP_SCREEN_ON para que la pantalla no se apague
@@ -388,9 +393,10 @@ class _PaginaEjecucionPruebaEnergiaJavaState
         // 7. Escritura inmediata (append + flush) en resultados_java.csv
         final int tamanoBytesBin = await archivoBinarioGenerado.length();
         final double tamTransfMb = tamanoBytesBin / (1024.0 * 1024.0);
+        final double velTransfMb = tTransfS > 0 ? (tamTransfMb / tTransfS) : 0.0;
 
         final String filaCsv =
-            '$k,$idVideo,${tamTransfMb.toStringAsFixed(2)},${tGrabS.toStringAsFixed(3)},${tProcS.toStringAsFixed(3)},${tTransfS.toStringAsFixed(3)},${tIterS.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${widget.battStart},$battEndStr,$battLevelDropsStr\n';
+            '$k,$idVideo,${tGrabS.toStringAsFixed(3)},${tProcS.toStringAsFixed(3)},${tTransfS.toStringAsFixed(3)},${tIterS.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${tamTransfMb.toStringAsFixed(2)},${velTransfMb.toStringAsFixed(2)},${widget.battStart},$battEndStr,$battLevelDropsStr\n';
 
         await widget.archivoCsv.writeAsString(filaCsv, mode: FileMode.append, flush: true);
       }

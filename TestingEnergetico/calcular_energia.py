@@ -148,8 +148,9 @@ def leer_y_analizar_csv(
     fps_list: List[float] = []
     videos_list: List[str] = []
 
-    # Detección de columna de tamaño transferido (opcional / retrocompatible)
+    # Detección de columnas de tamaño y velocidad transferidos (opcional / retrocompatible)
     col_tam_transf = next((c for c in ["tam_transf_mb", "tam_transf", "size_mb", "tamano_mb"] if c in columnas_archivo), None)
+    col_vel_transf = next((c for c in ["vel_transf_mb", "vel_transf_mbs", "vel_transf"] if c in columnas_archivo), None)
     tiene_tam_transf = col_tam_transf is not None
     tam_transf_list: List[float] = []
     vel_transf_mbs_list: List[float] = []
@@ -182,7 +183,10 @@ def leer_y_analizar_csv(
         if tiene_tam_transf and col_tam_transf:
             tam_val = float(f[col_tam_transf])
             tam_transf_list.append(tam_val)
-            v_mbs = (tam_val / t_transf) if t_transf > 0 else 0.0
+            if col_vel_transf and f.get(col_vel_transf) not in (None, "", "-"):
+                v_mbs = float(f[col_vel_transf])
+            else:
+                v_mbs = (tam_val / t_transf) if t_transf > 0 else 0.0
             vel_transf_mbs_list.append(v_mbs)
 
         if vid not in por_video:
@@ -195,8 +199,12 @@ def leer_y_analizar_csv(
         por_video[vid]["t_transf"].append(t_transf)
         por_video[vid]["fps"].append(fps)
         if tiene_tam_transf and col_tam_transf:
-            por_video[vid]["tam_transf"].append(float(f[col_tam_transf]))
-            v_mbs = (float(f[col_tam_transf]) / t_transf) if t_transf > 0 else 0.0
+            tam_val = float(f[col_tam_transf])
+            por_video[vid]["tam_transf"].append(tam_val)
+            if col_vel_transf and f.get(col_vel_transf) not in (None, "", "-"):
+                v_mbs = float(f[col_vel_transf])
+            else:
+                v_mbs = (tam_val / t_transf) if t_transf > 0 else 0.0
             por_video[vid]["vel_mbs"].append(v_mbs)
 
         # Leer valores de batería

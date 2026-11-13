@@ -185,19 +185,20 @@ Los archivos deben almacenarse en el directorio público de Descargas (`Download
 
 ### 5.2. Esquema de Columnas del CSV
 
-Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamente las siguientes $12$ columnas (tiempos expresados en segundos con $3$ decimales, usando punto `.` como separador decimal):
+Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamente las siguientes $13$ columnas (tiempos expresados en segundos con $3$ decimales, usando punto `.` como separador decimal):
 
 | Columna | Tipo | Descripción | 
 | ----- | ----- | ----- | 
 | `iteracion` | Entero ($1 \dots 32$) | Número secuencial de la iteración ejecutada. | 
 | `video_id` | Texto (`V1`..`V4`) | Identificador del archivo de video utilizado en la iteración. | 
-| `tam_transf_mb` | Decimal (`0.00`) | Tamaño del archivo entregado al servidor en Megabytes (MB). | 
 | `T_grab_s` | Decimal (`0.000`) | Tiempo de grabación simulada en segundos (`~60.000` en Flutter; `0.000` en Java). | 
 | `T_proc_s` | Decimal (`0.000`) | Tiempo de procesamiento en segundos (IA diferida en Flutter; captura + MediaPipe en vivo en Java). | 
 | `T_transf_s` | Decimal (`0.000`) | Tiempo de transferencia de red en segundos hasta recibir `HTTP 200 OK`. | 
 | `T_iter_s` | Decimal (`0.000`) | Tiempo total de la iteración: $T_{\text{iter}} = T_{\text{grab}} + T_{\text{proc}} + T_{\text{transf}}$. | 
 | `frames_proc` | Entero | Cantidad de frames totales procesados en la etapa de inferencia. | 
 | `fps` | Decimal (`0.00`) | Tasa efectiva de procesamiento en cuadros por segundo ($\text{frames\_proc} / T_{\text{proc}}$). | 
+| `tam_transf_mb` | Decimal (`0.00`) | Tamaño del archivo entregado al servidor en Megabytes (MB). | 
+| `vel_transf_mb` | Decimal (`0.00`) | Velocidad de transferencia de red en MB/s ($\text{tam\_transf\_mb} / T_{\text{transf}}$). | 
 | `batt_start` | Entero ($0 \dots 100$) | Porcentaje de batería al iniciar la prueba (registrado en todas las filas como referencia). | 
 | `batt_end` | Entero o `-` | En las filas $1$ a $31$ se escribe `-`. En la fila $32$ se escribe el porcentaje de batería final. | 
 | `battLevelDrops` | Entero o `-` | En las filas $1$ a $31$ se escribe `-`. En la fila $32$ se escribe la diferencia $\text{batt\_start} - \text{batt\_end}$. | 
@@ -205,21 +206,19 @@ Ambas aplicaciones deben generar un archivo CSV separado por comas con exactamen
 #### Ejemplo de salida CSV esperada (Versión Flutter):
 
 ```
-iteracion,video_id,tam_transf_mb,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops
-1,V1,88.58,60.002,14.320,3.410,77.732,1800,125.70,100,-,-
-2,V2,88.58,60.001,14.510,3.290,77.801,1800,124.05,100,-,-
-...
-32,V4,88.58,60.003,14.890,3.502,78.395,1800,120.89,100,88,12
+iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops
+1,V1,60.038,182.739,10.973,253.750,1819,9.95,88.58,8.07,100,-,-
+2,V2,60.040,162.346,11.524,233.910,1820,11.21,88.58,7.69,100,-,-
+3,V3,60.035,167.623,12.767,240.425,1818,10.85,88.58,6.94,100,98,2
 ```
 
 #### Ejemplo de salida CSV esperada (Versión Java-MediaPipe):
 
 ```
-iteracion,video_id,tam_transf_mb,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops
-1,V1,123.04,0.000,60.412,0.185,60.597,1800,29.79,100,-,-
-2,V2,123.04,0.000,60.398,0.192,60.590,1800,29.80,100,-,-
-...
-32,V4,123.04,0.000,60.450,0.210,60.660,1800,29.78,100,91,9
+iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops
+1,V1,0.000,61.426,46.910,108.336,1819,29.61,102.39,2.18,100,-,-
+2,V2,0.000,61.906,22.198,84.104,1820,29.40,158.59,7.14,100,-,-
+3,V3,0.000,61.663,15.671,77.334,1818,29.48,123.04,7.85,100,99,1
 ```
 
 ### 5.3. Fórmula de Post-Procesamiento para Consumo Energético ($WSE_{Joules}$)
