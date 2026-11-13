@@ -124,8 +124,13 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
       // 2. Crear archivo CSV de salida y escribir encabezados
       final String dirPath = await _getStorageDirectory();
       final File csvFile = File('$dirPath/resultados_flutter.csv');
+      if (await csvFile.exists()) {
+        try {
+          await csvFile.delete();
+        } catch (_) {}
+      }
       const String csvHeader =
-          'iteracion,video_id,tam_transf_mb,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops\n';
+          'iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops\n';
       await csvFile.writeAsString(csvHeader, mode: FileMode.write, flush: true);
 
       // 3. Activar FLAG_KEEP_SCREEN_ON
@@ -379,10 +384,11 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
         // -----------------------------------------------------------------
         final int videoSizeBytes = await videoFile.length();
         final double tamTransfMb = videoSizeBytes / (1024.0 * 1024.0);
+        final double velTransfMb = tTransf > 0 ? (tamTransfMb / tTransf) : 0.0;
 
         if (k < widget.totalIterations) {
           final String row =
-              '$k,$videoId,${tamTransfMb.toStringAsFixed(2)},${tGrab.toStringAsFixed(3)},${tProc.toStringAsFixed(3)},${tTransf.toStringAsFixed(3)},${tIter.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${widget.battStart},-,-\n';
+              '$k,$videoId,${tGrab.toStringAsFixed(3)},${tProc.toStringAsFixed(3)},${tTransf.toStringAsFixed(3)},${tIter.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${tamTransfMb.toStringAsFixed(2)},${velTransfMb.toStringAsFixed(2)},${widget.battStart},-,-\n';
           await widget.csvFile.writeAsString(row, mode: FileMode.append, flush: true);
           debugPrint('[TEST ENERGIA] [Iteración $k] Fila registrada en CSV (parcial).');
         } else {
@@ -393,7 +399,7 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
           _battLevelDrops = widget.battStart - _battEnd;
 
           final String finalRow =
-              '$k,$videoId,${tamTransfMb.toStringAsFixed(2)},${tGrab.toStringAsFixed(3)},${tProc.toStringAsFixed(3)},${tTransf.toStringAsFixed(3)},${tIter.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${widget.battStart},$_battEnd,$_battLevelDrops\n';
+              '$k,$videoId,${tGrab.toStringAsFixed(3)},${tProc.toStringAsFixed(3)},${tTransf.toStringAsFixed(3)},${tIter.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${tamTransfMb.toStringAsFixed(2)},${velTransfMb.toStringAsFixed(2)},${widget.battStart},$_battEnd,$_battLevelDrops\n';
           await widget.csvFile.writeAsString(finalRow, mode: FileMode.append, flush: true);
           debugPrint('[TEST ENERGIA] [Iteración $k] Fila final registrada en CSV. batt_start=${widget.battStart}, batt_end=$_battEnd, battLevelDrops=$_battLevelDrops');
         }

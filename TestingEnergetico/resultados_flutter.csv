@@ -1,4 +1,4 @@
-iteracion,video_id,tam_transf_mb,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,batt_start,batt_end,battLevelDrops
-1,V1,88.58,60.043,237.861,11.171,309.075,1819,7.65,100,-,-
-2,V2,88.58,60.044,213.848,13.023,286.915,1820,8.51,100,-,-
-3,V3,88.58,60.043,210.150,96.889,367.082,1818,8.65,100,98,2
+iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops
+1,V1,60.038,182.739,10.973,253.750,1819,9.95,88.58,8.07,100,-,-
+2,V2,60.040,162.346,11.524,233.910,1820,11.21,88.58,7.69,100,-,-
+3,V3,60.035,167.623,12.767,240.425,1818,10.85,88.58,6.94,100,98,2
