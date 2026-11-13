@@ -32,6 +32,7 @@ import android.hardware.camera2.TotalCaptureResult;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Map;
@@ -402,6 +403,11 @@ public class NativeCameraView implements PlatformView {
                         framesParaEscribir, RUTA_ARCHIVO_BIN);
                 long duracionEscrituraNs = System.nanoTime() - inicioEscrituraNs;
                 tiempoEscrituraDiscoMs = duracionEscrituraNs / 1_000_000.0;
+                File archivoBin = new File(RUTA_ARCHIVO_BIN);
+                if (archivoBin.exists() && archivoBin.length() > 0) {
+                    bytesRoi = archivoBin.length();
+                    kbPorSegundoPorRegion = (bytesRoi / 1024.0) / 60.0 / 3.0;
+                }
                 Log.d("EDGE_BENCH", "Escritura disco: " + framesEscritosDisco + " frames en "
                         + String.format("%.2f", tiempoEscrituraDiscoMs) + " ms");
             } catch (Exception e) {

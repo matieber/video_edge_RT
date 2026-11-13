@@ -9,13 +9,15 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.zip.Deflater;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * Clase utilitaria encargada de ordenar cronologicamente los frames con ROIs
- * extraidas y escribirlos en un archivo binario Big-Endian de una sola pasada
- * secuencial al finalizar la sesion de captura.
+ * extraidas y escribirlos en un archivo binario Big-Endian comprimido sin perdida
+ * (GZIP Nivel 1 - BEST_SPEED) de una sola pasada secuencial al finalizar la sesion de captura.
  *
- * Protocolo binario por frame:
+ * Protocolo binario por frame (dentro del flujo GZIP):
  *   8 bytes  - timestampMs (long, Big-Endian)
  *   Por cada una de las 3 regiones (en orden idRegion 0, 1, 2):
  *     1 byte  - idRegion
@@ -65,10 +67,19 @@ public class EscritorArchivoBinarioRois {
         }
 
         int framesEscritos = 0;
+        long bytesCrudosTotales = 0;
 
-        // Escritura secuencial con buffer de 64 KB
+        // Escritura secuencial comprimida sin perdida (GZIP Nivel 1 - BEST_SPEED) con doble buffer de 64 KB
         try (DataOutputStream salida = new DataOutputStream(
-                new BufferedOutputStream(new FileOutputStream(archivo), TAMANO_BUFFER_ESCRITURA))) {
+                new BufferedOutputStream(
+                        new GZIPOutputStream(
+                                new BufferedOutputStream(new FileOutputStream(archivo), TAMANO_BUFFER_ESCRITURA),
+                                TAMANO_BUFFER_ESCRITURA) {
+                            {
+                                this.def.setLevel(Deflater.BEST_SPEED);
+                            }
+                        },
+                        TAMANO_BUFFER_ESCRITURA))) {
 
             for (FrameRoisExtraidos frame : listaFrames) {
                 // Cabecera de frame: timestamp (8 bytes, Big-Endian)
@@ -85,6 +96,7 @@ public class EscritorArchivoBinarioRois {
                     salida.write(region.bytesRgbCrudos, 0, region.tamanoBytesRgb);
                 }
 
+                bytesCrudosTotales += frame.calcularPesoTotalEnBytes();
                 framesEscritos++;
             }
 
@@ -92,9 +104,12 @@ public class EscritorArchivoBinarioRois {
         }
 
         long tamanoArchivoBytes = archivo.length();
-        Log.d(TAG, "Archivo binario escrito: " + rutaArchivo
-                + " | frames=" + framesEscritos
-                + " | tamano=" + (tamanoArchivoBytes / 1024) + " KB");
+        double porcentajeAhorro = (bytesCrudosTotales > 0)
+                ? (1.0 - ((double) tamanoArchivoBytes / bytesCrudosTotales)) * 100.0
+                : 0.0;
+        Log.d(TAG, String.format(
+                "Archivo binario GZIP(L1) escrito: %s | frames=%d | crudo=%d KB | comprimido=%d KB (ahorro=%.1f%%)",
+                rutaArchivo, framesEscritos, bytesCrudosTotales / 1024, tamanoArchivoBytes / 1024, porcentajeAhorro));
 
         return framesEscritos;
     }
