@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:screen_brightness/screen_brightness.dart';
@@ -13,12 +12,7 @@ import 'video_checker.dart';
 /// Pantalla Estado 1: Configuración Previa (Pre-Test)
 /// Se muestra en la pestaña central de CameraPage.
 class EnergyTestPage extends StatefulWidget {
-  final CameraController cameraController;
-
-  const EnergyTestPage({
-    super.key,
-    required this.cameraController,
-  });
+  const EnergyTestPage({super.key});
 
   @override
   State<EnergyTestPage> createState() => _EnergyTestPageState();
@@ -159,7 +153,6 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
             videosMap: videosMap,
             tempDirPath: dirPath,
             totalIterations: _selectedIterations,
-            cameraController: widget.cameraController,
           ),
         ),
       );
@@ -288,7 +281,6 @@ class EnergyTestExecutionPage extends StatefulWidget {
   final Map<String, File> videosMap;
   final String tempDirPath;
   final int totalIterations;
-  final CameraController cameraController;
 
   const EnergyTestExecutionPage({
     super.key,
@@ -298,7 +290,6 @@ class EnergyTestExecutionPage extends StatefulWidget {
     required this.videosMap,
     required this.tempDirPath,
     required this.totalIterations,
-    required this.cameraController,
   });
 
   @override
@@ -354,9 +345,7 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
         // ETAPA 1 — Grabación Real de 60s y Descarte (T_grab)
         // -----------------------------------------------------------------
         debugPrint('[TEST ENERGIA] [Iteración $k] Etapa 1: T_grab (grabación real 60s)...');
-        final double tGrab = await RecordingSimulator.simulate(
-          cameraController: widget.cameraController,
-        );
+        final double tGrab = await RecordingSimulator.simulate();
         debugPrint('[TEST ENERGIA] [Iteración $k] T_grab_s = ${tGrab.toStringAsFixed(3)} s');
 
         // -----------------------------------------------------------------

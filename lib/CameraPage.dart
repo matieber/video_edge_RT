@@ -39,13 +39,17 @@ class _CameraPageState extends State<CameraPage> {
 
   Timer? _timer;
 
-  void _onTabTapped(int index) {
-    if (index == 1) {
-      // Al entrar a la pestaña de prueba energética, pausamos el sensor de luz
-      // para no disputar recursos durante los benchmarks.
+  void _onTabTapped(int index) async {
+    if (index == 1 && _currentIndex != 1) {
+      // Al entrar a la pestaña de prueba energética, pausamos el sensor de luz y liberamos
+      // la instancia de cámara del preview para que cada iteración del test inicialice
+      // y cierre su propia sesión de Camera2 de forma limpia.
       stopListening();
+      try {
+        await _cameraController.dispose();
+      } catch (_) {}
     } else if (_currentIndex == 1 && index == 0) {
-      startListening();
+      await _initCamera();
     }
     setState(() {
       _currentIndex = index;
@@ -145,7 +149,7 @@ class _CameraPageState extends State<CameraPage> {
       return _getRecordPage();
     }
     if (_currentIndex == 1) {
-      return EnergyTestPage(cameraController: _cameraController);
+      return const EnergyTestPage();
     }
     return _getConfigurationPage();
   }
