@@ -8,8 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
+
+// Mutex para evitar que un reintento pise el archivo mientras una conexión previa aún se está cerrando.
+var uploadMu sync.Mutex
 
 // Directorio donde se guardan los archivos recibidos.
 const outputDir = "./uploads"
@@ -51,6 +55,9 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	destPath := filepath.Join(outputDir, destFile)
 
+	uploadMu.Lock()
+	defer uploadMu.Unlock()
+
 	// Crear/truncar el archivo destino y copiar el body.
 	f, err := os.Create(destPath)
 	if err != nil {
@@ -72,6 +79,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	fmt.Printf("[%s] Iteración recibida | Archivo sobrescrito: %s | Tamaño: %d bytes\n",
 		timestamp, destFile, written)
 
+	w.Header().Set("Connection", "close")
 	w.WriteHeader(http.StatusOK)
 	fmt.Fprintf(w, "OK - %s (%d bytes)\n", destFile, written)
 }

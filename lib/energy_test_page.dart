@@ -417,6 +417,30 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
       }
     } catch (e, stack) {
       debugPrint('[TEST ENERGIA] ERROR FATAL EN BUCLE: $e\n$stack');
+
+      // Salvaguarda: registrar batt_end y battLevelDrops en la última iteración completada del CSV
+      try {
+        _battEnd = await _battery.batteryLevel;
+        _battLevelDrops = widget.battStart - _battEnd;
+        if (await widget.csvFile.exists()) {
+          final List<String> lines = await widget.csvFile.readAsLines();
+          if (lines.length > 1) {
+            final String lastLine = lines.last;
+            if (lastLine.endsWith(',-,-')) {
+              lines[lines.length - 1] =
+                  '${lastLine.substring(0, lastLine.length - 4)},$_battEnd,$_battLevelDrops';
+              await widget.csvFile.writeAsString('${lines.join('\n')}\n',
+                  mode: FileMode.write, flush: true);
+              debugPrint(
+                  '[TEST ENERGIA] Salvaguarda aplicada en CSV: batt_end=$_battEnd, battLevelDrops=$_battLevelDrops');
+            }
+          }
+        }
+      } catch (salvaguardaErr) {
+        debugPrint('[TEST ENERGIA] Error en salvaguarda de CSV: $salvaguardaErr');
+      }
+
+      await _frameChecker.cleanTempFrames();
       await _screenBrightness.resetScreenBrightness();
       await WakelockPlus.disable();
 
