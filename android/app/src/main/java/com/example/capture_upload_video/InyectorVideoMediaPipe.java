@@ -39,6 +39,10 @@ public class InyectorVideoMediaPipe {
     private final BufferDeFrames buffer;
     private final PoolDeDetectores pool;
 
+    // Tope máximo de frames decodificados acumulados en BufferDeFrames (40 frames = 4 lotes de 10 ~147 MB)
+    // Evita que en dispositivos con menos RAM (ej. 3 GB) se acumulen cientos de Bitmaps sin reciclar y lmkd mate el proceso
+    private static final int MAX_FRAMES_EN_BUFFER = 40;
+
     // Cola acotada para pre-decodificar frames por hardware sin saturar la memoria RAM (máx 5 frames ~18 MB)
     private final BlockingQueue<FrameNativo> preCola;
     private final AtomicBoolean decodificacionTerminada = new AtomicBoolean(false);
@@ -180,6 +184,10 @@ public class InyectorVideoMediaPipe {
                 final long periodoFrameNs = 33_333_333L; // 33.333333 ms por frame
 
                 while (!decodificacionTerminada.get() || !preCola.isEmpty()) {
+                    // Backpressure sobre BufferDeFrames para no superar el límite de RAM nativa en dispositivos de 3 GB
+                    while (buffer.obtenerTamano() >= MAX_FRAMES_EN_BUFFER && !Thread.currentThread().isInterrupted()) {
+                        Thread.sleep(5);
+                    }
                     FrameNativo frame = preCola.poll(100, TimeUnit.MILLISECONDS);
                     if (frame != null) {
                         buffer.agregarFrame(frame);
@@ -210,7 +218,7 @@ public class InyectorVideoMediaPipe {
 
         // 7. Vaciado del buffer: esperar a que los hilos de MediaPipe terminen de procesar todos los frames inyectados
         int totalInyectados = framesInyectados.get();
-        long timeoutMs = System.currentTimeMillis() + 10000L;
+        long timeoutMs = System.currentTimeMillis() + 120000L;
         while (pool.framesProcesados.get() < totalInyectados && System.currentTimeMillis() < timeoutMs) {
             Thread.sleep(20);
         }
@@ -226,6 +234,7 @@ public class InyectorVideoMediaPipe {
             framesEscritosDisco = EscritorArchivoBinarioRois.guardarSesionEnDisco(framesExtraidos, outputBinPath);
         } finally {
             pool.limpiarFramesExtraidos();
+            buffer.limpiarTodo();
         }
 
         // 10. Detener cronómetro T_proc y generar estadísticas

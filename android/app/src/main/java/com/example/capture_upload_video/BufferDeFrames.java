@@ -35,6 +35,11 @@ public class BufferDeFrames {
     }
 
     public void limpiarTodo() {
-        colaDeFrames.clear();
+        FrameNativo frame;
+        while ((frame = colaDeFrames.poll()) != null) {
+            if (frame.bitmap != null && !frame.bitmap.isRecycled()) {
+                frame.bitmap.recycle();
+            }
+        }
     }
 }
