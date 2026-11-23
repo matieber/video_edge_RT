@@ -27,20 +27,14 @@ from typing import Dict, List, Any, Optional, Tuple
 
 # Presets de dispositivos comunes (capacidad mAh, voltaje nominal V)
 DEVICE_PRESETS = {
-    "generic": {"name": "Genérico / Típico", "mah": 5000.0, "voltage": 3.85, "bateria": "Standard 5000mAh"},
     "a22": {"name": "Samsung Galaxy A22 (SM-A225M/N)", "mah": 5000.0, "voltage": 3.86, "bateria": "EB-BA315ABY (4860-5000mAh)"},
-    "edge30neo": {"name": "Motorola Edge 30 Neo", "mah": 4020.0, "voltage": 3.87, "bateria": "MD40 (4020mAh)"},
-    "pixel7": {"name": "Google Pixel 7", "mah": 4355.0, "voltage": 3.85, "bateria": "G1AZG (4355mAh)"},
-    "pixel6": {"name": "Google Pixel 6", "mah": 4614.0, "voltage": 3.85, "bateria": "GB7N6 (4614mAh)"},
-    "s21": {"name": "Samsung Galaxy S21", "mah": 4000.0, "voltage": 3.88, "bateria": "EB-BG991ABY (4000mAh)"},
-    "s22": {"name": "Samsung Galaxy S22", "mah": 3700.0, "voltage": 3.88, "bateria": "EB-BS901ABY (3700mAh)"},
-    "s23": {"name": "Samsung Galaxy S23", "mah": 3900.0, "voltage": 3.88, "bateria": "EB-BS911ABY (3900mAh)"},
-    "a52": {"name": "Samsung Galaxy A52", "mah": 4500.0, "voltage": 3.85, "bateria": "EB-BG781ABY (4500mAh)"},
-    "moto_g": {"name": "Motorola Moto G (5000mAh)", "mah": 5000.0, "voltage": 3.80, "bateria": "5000mAh Li-Po"},
-    "xiaomi_note": {"name": "Xiaomi Redmi Note (5000mAh)", "mah": 5000.0, "voltage": 3.87, "bateria": "BN50 (5000mAh)"},
+    "motog9play": {"name": "Motorola Moto G9 Play (XT2083)", "mah": 5000.0, "voltage": 3.85, "bateria": "JK50 (4850-5000mAh)"},
+    "a145g": {"name": "Samsung Galaxy A14 5G (SM-A146M/B)", "mah": 5000.0, "voltage": 3.85, "bateria": "EB-BA146ABY (4900-5000mAh)"},
+    "a30": {"name": "Samsung Galaxy A30 (SM-A305G/F)", "mah": 4000.0, "voltage": 3.85, "bateria": "EB-BA505ABU (3900-4000mAh)"},
 }
 
 DEVICE_ALIASES = {
+    # Samsung Galaxy A22
     "a22": "a22",
     "sm-a225m": "a22",
     "sm-a225n": "a22",
@@ -50,10 +44,33 @@ DEVICE_ALIASES = {
     "galaxy-a22": "a22",
     "galaxy_a22": "a22",
     "galaxya22": "a22",
-    "edge30neo": "edge30neo",
-    "edge-30-neo": "edge30neo",
-    "edge_30_neo": "edge30neo",
-    "motorola-edge-30-neo": "edge30neo",
+    # Motorola Moto G9 Play
+    "motog9play": "motog9play",
+    "moto_g9_play": "motog9play",
+    "moto-g9-play": "motog9play",
+    "g9play": "motog9play",
+    "g9_play": "motog9play",
+    "g9-play": "motog9play",
+    "xt2083": "motog9play",
+    # Samsung Galaxy A14 5G
+    "a145g": "a145g",
+    "a14_5g": "a145g",
+    "a14-5g": "a145g",
+    "a14": "a145g",
+    "sm-a146m": "a145g",
+    "sm-a146b": "a145g",
+    "a146m": "a145g",
+    "galaxy-a14-5g": "a145g",
+    "galaxy_a14_5g": "a145g",
+    # Samsung Galaxy A30
+    "a30": "a30",
+    "sm-a305g": "a30",
+    "sm-a305f": "a30",
+    "a305g": "a30",
+    "a305f": "a30",
+    "galaxy-a30": "a30",
+    "galaxy_a30": "a30",
+    "galaxya30": "a30",
 }
 
 REQUIRED_COLUMNS = [
@@ -640,9 +657,9 @@ def main():
         description="Cálculo de Consumo Energético (WSE_Joules) y Rendimiento para Edge AI Video Processing.",
         epilog="Ejemplos:\n"
                "  python3 calcular_energia.py resultados_flutter.csv\n"
-               "  python3 calcular_energia.py resultados_flutter.csv resultados_java.csv\n"
+               "  python3 calcular_energia.py resultados_flutter.csv resultados_java.csv --device a22\n"
                "  python3 calcular_energia.py --flutter res_flut.csv --java res_java.csv --mah 5000 --voltage 3.85\n"
-               "  python3 calcular_energia.py resultados.csv --device pixel7 --markdown reporte.md",
+               "  python3 calcular_energia.py resultados_flutter_A145G.csv resultados_java_A145G.csv --device a145g --markdown reporte_A145G.md",
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
 
@@ -678,7 +695,7 @@ def main():
     parser.add_argument(
         "--device", "-d",
         default=None,
-        help="Preset de smartphone para batería y voltaje (ej: a22, sm-a225m, edge30neo, generic, etc.)."
+        help="Preset de smartphone para batería y voltaje (a22, motog9play, a145g, a30)."
     )
     parser.add_argument(
         "--list-devices", "-l",
@@ -701,20 +718,22 @@ def main():
     args = parser.parse_args()
 
     if args.list_devices:
-        print("\n" + "=" * 82)
+        print("\n" + "=" * 86)
         print(" PRESETS DE DISPOSITIVOS DISPONIBLES (Batería y Voltaje)")
-        print("=" * 82)
-        print(f" {'ID Preset':<12} | {'Modelo':<32} | {'Capacidad':<10} | {'Voltaje':<8} | {'Modelo Batería'}")
-        print(" " + "-" * 80)
+        print("=" * 86)
+        print(f" {'ID Preset':<12} | {'Modelo':<34} | {'Capacidad':<10} | {'Voltaje':<8} | {'Modelo Batería'}")
+        print(" " + "-" * 84)
         for k, v in DEVICE_PRESETS.items():
             bat = v.get("bateria", "-")
-            print(f" {k:<12} | {v['name']:<32} | {v['mah']:>4.0f} mAh   | {v['voltage']:>4.2f} V   | {bat}")
-        print("=" * 82)
+            print(f" {k:<12} | {v['name']:<34} | {v['mah']:>4.0f} mAh   | {v['voltage']:>4.2f} V   | {bat}")
+        print("=" * 86)
         print(" Aliases soportados:")
-        print("   • Samsung Galaxy A22: a22, sm-a225m, sm-a225n, a225m, galaxy_a22")
-        print("   • Motorola Edge 30 Neo: edge30neo, edge-30-neo, motorola-edge-30-neo")
+        print("   • Samsung Galaxy A22:    a22, sm-a225m, sm-a225n, a225m, galaxy_a22")
+        print("   • Motorola Moto G9 Play: motog9play, moto_g9_play, g9play, xt2083")
+        print("   • Samsung Galaxy A14 5G: a145g, a14_5g, a14-5g, a14, sm-a146m")
+        print("   • Samsung Galaxy A30:    a30, sm-a305g, sm-a305f, a305g, galaxy_a30")
         print("\n Uso: python3 calcular_energia.py <archivos.csv> --device <ID Preset>")
-        print(" Ejemplo: python3 calcular_energia.py res_flut.csv res_java.csv --device sm-a225m\n")
+        print(" Ejemplo: python3 calcular_energia.py resultados_flutter.csv resultados_java.csv --device a22\n")
         sys.exit(0)
 
     # Resolver capacidad y voltaje
