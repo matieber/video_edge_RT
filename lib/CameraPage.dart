@@ -128,9 +128,13 @@ void _iniciarTestLive() async {
         (stats['variacionExposicionMs'] ?? 0).toDouble(),
         (stats['variacionIso'] ?? 0).toInt(),
         (stats['bytesTotalesRoi'] ?? 0).toInt(),
+        (stats['bytesRoiSinCompresionMb'] ?? 0).toDouble(),
+        (stats['bytesRoiComprimidoMb'] ?? 0).toDouble(),
+        (stats['porcentajeAhorro'] ?? 0).toDouble(),
         (stats['kbPorSegundoPorRegion'] ?? 0).toDouble(),
         (stats['tiempoPromedioExtraccionMs'] ?? 0).toDouble(),
-        // Iteracion 3: Metricas de escritura a disco
+        // Iteracion 3: Metricas de compresion y escritura a disco
+        (stats['tiempoCompresionMs'] ?? 0).toDouble(),
         (stats['tiempoEscrituraDiscoMs'] ?? 0).toDouble(),
         (stats['framesEscritosDisco'] ?? 0).toInt(),
     );

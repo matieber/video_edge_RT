@@ -32,7 +32,6 @@ import android.hardware.camera2.TotalCaptureResult;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
-import java.io.File;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Map;
@@ -387,35 +386,54 @@ public class NativeCameraView implements PlatformView {
                     + " | isoMin=" + isoMin + ", isoMax=" + isoMax);
 
             // --- Iteracion 1: Metricas preparatorias ---
-            long bytesRoi = bytesTotalesRoi.get();
+            long bytesSinCompresion = bytesTotalesRoi.get();
+            long bytesComprimido = 0;
+            long bytesRoi = bytesSinCompresion;
             double kbPorSegundoPorRegion = (bytesRoi / 1024.0) / 60.0 / 3.0;
             double tiempoPromedioExtraccionMs = (carasTotales > 0)
                     ? (tiempoTotalExtraccionNs.get() / 1_000_000.0) / carasTotales
                     : 0.0;
 
-            // --- Iteracion 3: Escritura del archivo binario a disco ---
+            // --- Iteracion 3: Compresion y escritura del archivo binario a disco ---
+            double tiempoCompresionMs = 0.0;
             double tiempoEscrituraDiscoMs = 0.0;
+            double porcentajeAhorro = 0.0;
             int framesEscritosDisco = 0;
             try {
                 List<FrameRoisExtraidos> framesParaEscribir = pool.obtenerFramesExtraidos();
-                long inicioEscrituraNs = System.nanoTime();
-                framesEscritosDisco = EscritorArchivoBinarioRois.guardarSesionEnDisco(
-                        framesParaEscribir, RUTA_ARCHIVO_BIN);
-                long duracionEscrituraNs = System.nanoTime() - inicioEscrituraNs;
-                tiempoEscrituraDiscoMs = duracionEscrituraNs / 1_000_000.0;
-                File archivoBin = new File(RUTA_ARCHIVO_BIN);
-                if (archivoBin.exists() && archivoBin.length() > 0) {
-                    bytesRoi = archivoBin.length();
+                EscritorArchivoBinarioRois.ResultadoEscritura resultadoEscritura =
+                        EscritorArchivoBinarioRois.guardarSesionEnDisco(framesParaEscribir, RUTA_ARCHIVO_BIN);
+
+                framesEscritosDisco = resultadoEscritura.framesEscritos;
+                if (resultadoEscritura.bytesSinCompresion > 0) {
+                    bytesSinCompresion = resultadoEscritura.bytesSinCompresion;
+                }
+                bytesComprimido = resultadoEscritura.bytesComprimido;
+                porcentajeAhorro = resultadoEscritura.porcentajeAhorro;
+                tiempoCompresionMs = resultadoEscritura.tiempoCompresionMs;
+                tiempoEscrituraDiscoMs = resultadoEscritura.tiempoEscrituraDiscoMs;
+
+                if (bytesComprimido > 0) {
+                    bytesRoi = bytesComprimido;
                     kbPorSegundoPorRegion = (bytesRoi / 1024.0) / 60.0 / 3.0;
                 }
-                Log.d("EDGE_BENCH", "Escritura disco: " + framesEscritosDisco + " frames en "
-                        + String.format("%.2f", tiempoEscrituraDiscoMs) + " ms");
+                Log.d("EDGE_BENCH", String.format(
+                        "Escritura disco: %d frames | crudo=%.2f MB | comprimido=%.2f MB (ahorro=%.2f%%) | tComp=%.2f ms | tDisco=%.2f ms",
+                        framesEscritosDisco,
+                        bytesSinCompresion / (1024.0 * 1024.0),
+                        bytesComprimido / (1024.0 * 1024.0),
+                        porcentajeAhorro,
+                        tiempoCompresionMs,
+                        tiempoEscrituraDiscoMs));
             } catch (Exception e) {
                 Log.e("EDGE_BENCH", "Error al escribir archivo binario: " + e.getMessage(), e);
             } finally {
                 // Liberar la RAM de los frames extraidos inmediatamente despues de escribir
                 pool.limpiarFramesExtraidos();
             }
+
+            double bytesRoiSinCompresionMb = bytesSinCompresion / (1024.0 * 1024.0);
+            double bytesRoiComprimidoMb = bytesComprimido / (1024.0 * 1024.0);
 
             Map<String, Object> stats = new HashMap<>();
             stats.put("hilos", cantidadHilos);      
@@ -432,10 +450,14 @@ public class NativeCameraView implements PlatformView {
             stats.put("variacionExposicionMs", variacionExposicionMs);
             stats.put("variacionIso", variacionIso);
             stats.put("bytesTotalesRoi", bytesRoi);
+            stats.put("bytesRoiSinCompresionMb", bytesRoiSinCompresionMb);
+            stats.put("bytesRoiComprimidoMb", bytesRoiComprimidoMb);
+            stats.put("porcentajeAhorro", porcentajeAhorro);
             stats.put("kbPorSegundoPorRegion", kbPorSegundoPorRegion);
             stats.put("tiempoPromedioExtraccionMs", tiempoPromedioExtraccionMs);
 
-            // Iteracion 3: Metricas de escritura a disco
+            // Iteracion 3: Metricas de compresion y escritura a disco
+            stats.put("tiempoCompresionMs", tiempoCompresionMs);
             stats.put("tiempoEscrituraDiscoMs", tiempoEscrituraDiscoMs);
             stats.put("framesEscritosDisco", framesEscritosDisco);
             
