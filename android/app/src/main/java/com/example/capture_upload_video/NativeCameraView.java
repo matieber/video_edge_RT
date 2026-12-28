@@ -156,7 +156,6 @@ public class NativeCameraView implements PlatformView {
     }
 
     private void vaciarBufferYResponder(long inicioVaciadoMillis) {
-        // Logica de vaciado original sin cambios
         try {
             while (buffer.obtenerTamano() > 0) {
                 Thread.sleep(100);              
