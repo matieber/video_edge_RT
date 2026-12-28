@@ -51,7 +51,7 @@ public class MainActivity extends FlutterActivity {
                         new Thread(() -> {
                             try {
                                 InyectorVideoMediaPipe inyector = new InyectorVideoMediaPipe(
-                                        getApplicationContext(), videoPath, outputBinPath, hilos, lotes
+                                        getApplicationContext(), MainActivity.this, videoPath, outputBinPath, hilos, lotes
                                 );
                                 java.util.Map<String, Object> stats = inyector.ejecutar();
                                 runOnUiThread(() -> result.success(stats));

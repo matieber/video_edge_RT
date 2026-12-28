@@ -8,6 +8,8 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.util.Log;
 
+import androidx.lifecycle.LifecycleOwner;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -16,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -30,6 +34,7 @@ public class InyectorVideoMediaPipe {
     private static final String TAG = "InyectorVideoMP";
 
     private final Context contexto;
+    private final LifecycleOwner lifecycleOwner;
     private final String videoPath;
     private final String outputBinPath;
     private final int cantidadHilos;
@@ -43,12 +48,17 @@ public class InyectorVideoMediaPipe {
     // Evita que en dispositivos con menos RAM (ej. 3 GB) se acumulen cientos de Bitmaps sin reciclar y lmkd mate el proceso
     private static final int MAX_FRAMES_EN_BUFFER = 40;
 
+    // Ventana exacta de cámara física activa (60.0 s), en simetría con RecordingSimulator (flut_testing)
+    // y con la captura real de 60 s en extraccion_roi, evitando que el backpressure estire el encendido de cámara
+    private static final long DURACION_CAMARA_FISICA_MS = 60_000L;
+
     // Cola acotada para pre-decodificar frames por hardware sin saturar la memoria RAM (máx 5 frames ~18 MB)
     private final BlockingQueue<FrameNativo> preCola;
     private final AtomicBoolean decodificacionTerminada = new AtomicBoolean(false);
 
-    public InyectorVideoMediaPipe(Context contexto, String videoPath, String outputBinPath, int cantidadHilos, int tamanoLote) {
+    public InyectorVideoMediaPipe(Context contexto, LifecycleOwner lifecycleOwner, String videoPath, String outputBinPath, int cantidadHilos, int tamanoLote) {
         this.contexto = contexto;
+        this.lifecycleOwner = lifecycleOwner;
         this.videoPath = videoPath;
         this.outputBinPath = outputBinPath;
         this.cantidadHilos = cantidadHilos;
@@ -65,11 +75,28 @@ public class InyectorVideoMediaPipe {
             throw new IOException("El archivo de video no existe: " + videoPath);
         }
 
+        // 0. Encender la cámara frontal física (Preview offscreen + ImageAnalysis descartado)
+        // para contabilizar el consumo real del sensor CMOS + ISP durante exactamente 60.0 s,
+        // sin procesar ningún fotograma proveniente de la cámara.
+        SimuladorCamaraEnVivo simuladorCamara = new SimuladorCamaraEnVivo(contexto, lifecycleOwner);
+        simuladorCamara.iniciar();
+
+        ScheduledExecutorService temporizadorCamara = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "TemporizadorCorteCamara60s");
+            t.setDaemon(true);
+            return t;
+        });
+
+        try {
         // 1. Iniciar el pool de detectores de MediaPipe
         pool.iniciar();
 
-        // 2. Cronometrar T_proc
+        // 2. Cronometrar T_proc y programar el apagado estricto de la cámara física a los 60.0 s
         long inicioProc = System.currentTimeMillis();
+        temporizadorCamara.schedule(() -> {
+            Log.i(TAG, "Corte de cámara física a los 60.0 s exactos");
+            simuladorCamara.detener();
+        }, DURACION_CAMARA_FISICA_MS, TimeUnit.MILLISECONDS);
 
         // 3. Configurar decodificador nativo por hardware (MediaExtractor + MediaCodec)
         MediaExtractor extractor = new MediaExtractor();
@@ -216,6 +243,11 @@ public class InyectorVideoMediaPipe {
         hiloInyector.start();
         hiloInyector.join();
 
+        // 6b. Asegurar el apagado de la cámara física si la inyección terminó antes de los 60.0 s
+        // (si ya se apagó a los 60.0 s exactos por el temporizador, detener() es idempotente)
+        temporizadorCamara.shutdownNow();
+        simuladorCamara.detener();
+
         // 7. Vaciado del buffer: esperar a que los hilos de MediaPipe terminen de procesar todos los frames inyectados
         int totalInyectados = framesInyectados.get();
         long timeoutMs = System.currentTimeMillis() + 120000L;
@@ -255,8 +287,15 @@ public class InyectorVideoMediaPipe {
         stats.put("framesBin", framesEscritosDisco);
         stats.put("tamanoBinBytes", binSizeBytes);
         stats.put("rutaBin", outputBinPath);
+        stats.put("framesCamaraPreview", simuladorCamara.obtenerFramesPreview());
+        stats.put("framesCamaraAnalisis", simuladorCamara.obtenerFramesAnalisis());
 
         return stats;
+        } finally {
+            // Garantizar el cierre del temporizador y la liberación de la cámara física ante cualquier excepción
+            temporizadorCamara.shutdownNow();
+            simuladorCamara.detener();
+        }
     }
 
     /**

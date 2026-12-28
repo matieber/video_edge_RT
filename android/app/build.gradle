@@ -67,8 +67,8 @@ dependencies {
     // 2. FFmpeg (Mantenido intacto para tu manejo de video)
     implementation 'com.antonkarpenko:ffmpeg-kit-full-gpl:1.1.0'
 
-    // 3. MediaPipe Tasks Vision (El nuevo motor central)
-    implementation 'com.google.mediapipe:tasks-vision:latest.release'
+    // 3. MediaPipe Tasks Vision (El nuevo motor central - fijado en 1.2.3 para paridad experimental y minSdk 24)
+    implementation 'com.google.mediapipe:tasks-vision:1.2.3'
 
     // 4. CameraX 
     def camerax_version = "1.3.0" 

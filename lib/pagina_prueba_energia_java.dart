@@ -34,6 +34,9 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
 
   Future<void> _verificarPermisos() async {
     if (Platform.isAndroid) {
+      if (await Permission.camera.isDenied) {
+        await Permission.camera.request();
+      }
       if (await Permission.manageExternalStorage.isDenied) {
         await Permission.manageExternalStorage.request();
       }
