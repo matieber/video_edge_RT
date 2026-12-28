@@ -230,7 +230,7 @@ class FrameChecker{
     print("Face Filter pass: ${faceFilterPassValues}");
     final endTime = DateTime.now(); // Captura el tiempo final
     final duration = endTime.difference(startTime); // Diferencia en tiempo
-    print("Duración: ${duration.inMilliseconds} ms");
+    print("Duracion: ${duration.inMilliseconds} ms");
     //_deleteFrames();
   }
 
@@ -307,14 +307,14 @@ class FrameChecker{
 
   Future<int> _getFramesNumber(String videoFilePath) async {
     List<String> ffProbeVideoInfo = await _getVideoInfo(videoFilePath);
-    // Busca la línea que contiene nb_frames
+    // Busca la linea que contiene nb_frames
     String? framesInfo = ffProbeVideoInfo.firstWhere(
       (line) => line.contains("nb_frames"),
       orElse: () => ""
     );
     print("framesInfo DART =============>>>> $framesInfo");
     if (framesInfo.isEmpty || !framesInfo.contains("=")) {
-      throw Exception("No se encontró nb_frames en la info del video");
+      throw Exception("No se encontro nb_frames en la info del video");
     }
     String value = framesInfo.split("=")[1];
     if (value == "N/A") {
