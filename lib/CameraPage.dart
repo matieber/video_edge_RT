@@ -147,7 +147,6 @@ class _CameraPageState extends State<CameraPage> {
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          //CameraPreview(_cameraController), //Esto estaba comentado en el original
           Container(
               decoration: BoxDecoration(
                 border:

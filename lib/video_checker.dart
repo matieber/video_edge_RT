@@ -216,7 +216,7 @@ class FrameChecker{
       totalCarasDetectadas += lista.where((detectado) => detectado).length;
     }
 
-    // 3. Cálculos de Tiempo Total y Promedios
+    // Calculos de tiempo total y promedios
     final int tiempoTotalMs = tiempoExtraccionMs + tiempoMlMs;
     final double tiempoPorFrame = totalFrames > 0 ? (tiempoTotalMs / totalFrames) : 0.0;
     final double tasaDeteccion = totalFrames > 0 ? (totalCarasDetectadas / totalFrames) * 100 : 0.0;
@@ -224,7 +224,7 @@ class FrameChecker{
     
     developer.Timeline.finishSync();
 
-    // 4. Guardar en bench.csv
+    // Guardar en bench.csv
     final String videoNombre = videoFilePath.split('/').last;
     final String tecnologia = "Flutter ($parts Isolates)";
 
@@ -242,11 +242,11 @@ class FrameChecker{
     print("====================== RESULTADOS ======================");
     print("Frames Totales: $totalFrames");
     print("Caras Detectadas: $totalCarasDetectadas (${tasaDeteccion.toStringAsFixed(1)}%)");
-    print("Tiempo Extracción: ${tiempoExtraccionMs} ms");
+    print("Tiempo Extraccion: ${tiempoExtraccionMs} ms");
     print("Tiempo ML: ${tiempoMlMs} ms");
     print("Tiempo Total: ${tiempoTotalMs} ms");
     print("FPS Total: ${framePorSegundo.toStringAsFixed(2)}");
-    print("Métricas guardadas exitosamente en bench.csv");
+    print("Metricas guardadas exitosamente en bench.csv");
     print("========================================================");
   }
 
@@ -271,7 +271,7 @@ class FrameChecker{
 
       final String row = "$video,$tecnologia,$tiempoExtraccionMs,$tiempoMlMs,$tiempoTotalMs,$frames,$carasDetectadas,${framePorSegundo.toStringAsFixed(2)}\n";
       await csvFile.writeAsString(row, mode: FileMode.append, flush: true);
-      print("MÉTRICAS ESCRITAS EN DISCO EXITOSAMENTE");
+      print("METRICAS ESCRITAS EN DISCO EXITOSAMENTE");
     } catch (e) {
       print("ERROR AL ESCRIBIR EN DISCO: $e");
     }
@@ -289,7 +289,7 @@ class FrameChecker{
     print("Face Filter pass: ${faceFilterPassValues}");
     final endTime = DateTime.now(); // Captura el tiempo final
     final duration = endTime.difference(startTime); // Diferencia en tiempo
-    print("Duración: ${duration.inMilliseconds} ms");
+    print("Duracion: ${duration.inMilliseconds} ms");
     //_deleteFrames();
   }
 
@@ -363,14 +363,14 @@ class FrameChecker{
 
   Future<int> _getFramesNumber(String videoFilePath) async {
     List<String> ffProbeVideoInfo = await _getVideoInfo(videoFilePath);
-    // Busca la línea que contiene nb_frames
+    // Busca la linea que contiene nb_frames
     String? framesInfo = ffProbeVideoInfo.firstWhere(
       (line) => line.contains("nb_frames"),
       orElse: () => ""
     );
     print("framesInfo: $framesInfo");
     if (framesInfo.isEmpty || !framesInfo.contains("=")) {
-      throw Exception("No se encontró nb_frames en la info del video");
+      throw Exception("No se encontro nb_frames en la info del video");
     }
     String value = framesInfo.split("=")[1];
     if (value == "N/A") {
