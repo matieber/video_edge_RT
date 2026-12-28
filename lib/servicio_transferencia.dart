@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 
 /// Servicio para la transferencia de archivos al servidor Go mediante HTTP POST.
 class ServicioTransferencia {
-  /// Envía el archivo binario sesion_roi.bin por HTTP POST a http://<ipServidor>:8080/upload
-  /// usando stream para no sobrecargar la memoria RAM del teléfono, y cronometra el tiempo hasta el 200 OK.
+  /// Envia el archivo binario sesion_roi.bin por HTTP POST a http://<ipServidor>:8080/upload
+  /// usando stream para no sobrecargar la memoria RAM del telefono, y cronometra el tiempo hasta el 200 OK.
   static Future<double> subirArchivoBinarioRoi({
     required String ipServidor,
     required File archivoBinario,

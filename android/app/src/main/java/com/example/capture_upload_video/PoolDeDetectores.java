@@ -24,9 +24,7 @@ public class PoolDeDetectores {
 
     private static final String TAG = "PoolDetectores";
 
-    // -----------------------------------------------------------------------
-    //  Indices de landmarks de MediaPipe para cada Region de Interes (ROI)
-    // -----------------------------------------------------------------------
+    // Indices de landmarks de MediaPipe para cada Region de Interes (ROI)
 
     /** ROI 0 - Frente: union de bordes superior, inferior, izquierdo y derecho */
     private static final int[] LANDMARKS_FRENTE = {
@@ -64,10 +62,6 @@ public class PoolDeDetectores {
     /** Cantidad de regiones de interes a extraer por frame */
     private static final int CANTIDAD_REGIONES = 3;
 
-    // -----------------------------------------------------------------------
-    //  Campos de instancia del pool
-    // -----------------------------------------------------------------------
-
     private final Context contexto;
     private ExecutorService poolDeHilos;
     private final BufferDeFrames buffer;
@@ -80,7 +74,7 @@ public class PoolDeDetectores {
     public final AtomicInteger framesProcesados = new AtomicInteger(0);
     public final AtomicInteger framesCara = new AtomicInteger(0);
 
-    // --- Iteracion 3: Lista thread-safe para acumular ROIs extraidas en RAM ---
+    // Lista thread-safe para acumular ROIs extraidas en RAM durante la sesion
     private final List<FrameRoisExtraidos> framesExtraidosEnRam =
             Collections.synchronizedList(new ArrayList<>(1900));
 
@@ -96,7 +90,7 @@ public class PoolDeDetectores {
         framesProcesados.set(0);
         framesCara.set(0);
 
-        // Iteracion 3: Limpiar la lista de frames extraidos de la sesion anterior
+        // Limpiar los frames acumulados de la sesion anterior
         framesExtraidosEnRam.clear();
 
         this.poolDeHilos = Executors.newFixedThreadPool(cantidadHilos, r -> {
@@ -254,7 +248,7 @@ public class PoolDeDetectores {
                                 NativeCameraView.tiempoTotalExtraccionNs.addAndGet(duracionExtraccionNs);
                                 NativeCameraView.bytesTotalesRoi.addAndGet(frameExtraido.calcularPesoTotalEnBytes());
 
-                                // Iteracion 3: Acumular el frame en RAM para escritura posterior
+                                // Acumular el frame en RAM para escritura secuencial al finalizar
                                 framesExtraidosEnRam.add(frameExtraido);
 
                                 // Solo se cuenta como frame con cara si las 3 ROIs fueron extraidas validamente
@@ -297,10 +291,6 @@ public class PoolDeDetectores {
             }
         }
     }
-
-    // -----------------------------------------------------------------------
-    //  Iteracion 3: Acceso a los frames extraidos acumulados en RAM
-    // -----------------------------------------------------------------------
 
     /** Devuelve la lista de frames con ROIs extraidas acumulados durante la sesion */
     public List<FrameRoisExtraidos> obtenerFramesExtraidos() {

@@ -73,10 +73,10 @@ public class NativeCameraView implements PlatformView {
 
     private volatile boolean esPrimerFrameDelBenchmark = true;
 
-    // --- Iteracion 1: referencia al objeto Camera para control de bloqueo ---
+    // Referencia a Camera para control de bloqueo fotometrico (AE/AWB)
     private Camera camara;
 
-    // --- Iteracion 1: Telemetria de fidelidad del sensor ---
+    // Telemetria de fidelidad fotometrica del sensor
     private volatile long exposicionMinNs = Long.MAX_VALUE;
     private volatile long exposicionMaxNs = Long.MIN_VALUE;
     private volatile int isoMin = Integer.MAX_VALUE;
@@ -84,11 +84,11 @@ public class NativeCameraView implements PlatformView {
     private volatile int framesCapturadosParaTelemetria = 0;
     private static final int FRAMES_GRACIA_LOCK = 3;
 
-    // --- Iteracion 1: Contadores preparatorios para Metricas 1 y 2 (se llenaran en Iteracion 2) ---
+    // Contadores atomicos acumulados durante la extraccion de ROIs
     public static final AtomicLong bytesTotalesRoi = new AtomicLong(0);
     public static final AtomicLong tiempoTotalExtraccionNs = new AtomicLong(0);
 
-    // --- Iteracion 3: Ruta del archivo binario de salida ---
+    // Ruta del archivo binario de salida comprimido con GZIP
     private static final String RUTA_ARCHIVO_BIN = "/storage/emulated/0/Download/dataset/sesion_rois.bin";
 
     public NativeCameraView(@NonNull Context contexto, int id, Map<String, Object> params, LifecycleOwner cicloDeVida) {
@@ -110,9 +110,7 @@ public class NativeCameraView implements PlatformView {
         iniciarCamara();
     }
 
-    // -----------------------------------------------------------------------
-    //  Iteracion 1: Bloqueo fotometrico dinamico (AE_LOCK + AWB_LOCK)
-    // -----------------------------------------------------------------------
+    // Bloqueo fotometrico dinamico (AE_LOCK + AWB_LOCK)
     private void configurarBloqueoFotometrico(boolean bloquear) {
         if (camara == null) return;
         try {
@@ -128,9 +126,7 @@ public class NativeCameraView implements PlatformView {
         }
     }
 
-    // -----------------------------------------------------------------------
-    //  Iteracion 1: Resolucion de rango FPS optimo
-    // -----------------------------------------------------------------------
+    // Resolucion del rango FPS objetivo cercano a 30 FPS constantes
     private Range<Integer> resolverRangoFps(CameraCharacteristics caract) {
         Range<Integer>[] rangos = caract.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
         if (rangos == null || rangos.length == 0) {
@@ -174,9 +170,7 @@ public class NativeCameraView implements PlatformView {
         return mejor;
     }
 
-    // -----------------------------------------------------------------------
-    //  Iteracion 1: Resolucion segura de modos NR y Edge
-    // -----------------------------------------------------------------------
+    // Resolucion segura de modos de reduccion de ruido y realce de bordes segun hardware
     private int resolverModoNR(CameraCharacteristics caract) {
         int[] modos = caract.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES);
         if (modos != null) {
@@ -207,12 +201,12 @@ public class NativeCameraView implements PlatformView {
                 Preview preview = new Preview.Builder().build();
                 preview.setSurfaceProvider(vistaPrevia.getSurfaceProvider());
 
-                // Se delega al framework la conversion a RGBA_8888 para evitar calculos manuales costosos o utilizar otra lib
+                // Se delega a CameraX la conversion a RGBA_8888 para alimentar MediaPipe
                 ImageAnalysis.Builder builderAnalisis = new ImageAnalysis.Builder()
                         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST);
 
-                // --- Iteracion 1: Configuracion estatica del ISP ---
+                // Configuracion fotometrica del ISP via Camera2Interop
                 Camera2Interop.Extender ext = new Camera2Interop.Extender(builderAnalisis);
 
                 // Obtener CameraCharacteristics de la camara frontal
@@ -259,7 +253,7 @@ public class NativeCameraView implements PlatformView {
                     ext.setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF);
                 }
 
-                // --- Iteracion 1: Callback de telemetria en onCaptureCompleted ---
+                // Callback de telemetria del sensor en cada captura completada
                 ext.setSessionCaptureCallback(new CameraCaptureSession.CaptureCallback() {
                     @Override
                     public void onCaptureCompleted(@NonNull CameraCaptureSession session,
@@ -302,27 +296,26 @@ public class NativeCameraView implements PlatformView {
                                 framesProcesadosStream = 0;
                                 framesCara = 0;
 
-                                // Iteracion 1: Resetear telemetria del sensor
+                                // Resetear telemetria del sensor y contadores de ROIs
                                 exposicionMinNs = Long.MAX_VALUE;
                                 exposicionMaxNs = Long.MIN_VALUE;
                                 isoMin = Integer.MAX_VALUE;
                                 isoMax = Integer.MIN_VALUE;
                                 framesCapturadosParaTelemetria = 0;
 
-                                // Iteracion 1: Resetear contadores preparatorios Metricas 1 y 2
                                 bytesTotalesRoi.set(0);
                                 tiempoTotalExtraccionNs.set(0);
 
                                 pool.iniciar();
 
-                                // Iteracion 1: Activar bloqueo fotometrico
+                                // Activar bloqueo fotometrico durante la captura
                                 configurarBloqueoFotometrico(true);
 
                                 esPrimerFrameDelBenchmark = false;
                             }
 
                             int rotacion = imagenProxy.getImageInfo().getRotationDegrees();
-                            // El timestamp es vital para el algoritmo de tracking de MediaPipe
+                            // Timestamp de captura para ordenar cronologicamente los frames extraidos
                             long timestamp = imagenProxy.getImageInfo().getTimestamp() / 1000000; 
 
                             ByteBuffer bufferRgba = imagenProxy.getPlanes()[0].getBuffer();
@@ -335,7 +328,7 @@ public class NativeCameraView implements PlatformView {
                         } else if (!esPrimerFrameDelBenchmark) {
                             esPrimerFrameDelBenchmark = true;
 
-                            // Iteracion 1: Desactivar bloqueo fotometrico
+                            // Liberar bloqueo fotometrico al finalizar la captura
                             configurarBloqueoFotometrico(false);
 
                             framesProcesadosStream = pool.framesProcesados.get();
@@ -348,7 +341,6 @@ public class NativeCameraView implements PlatformView {
 
                 CameraSelector selectorCamara = CameraSelector.DEFAULT_FRONT_CAMERA;
                 proveedorCamara.unbindAll();
-                // Iteracion 1: Guardar referencia del objeto Camera
                 camara = proveedorCamara.bindToLifecycle(cicloDeVida, selectorCamara, preview, analizadorDeImagen);
 
             } catch (Exception e) {
@@ -358,7 +350,6 @@ public class NativeCameraView implements PlatformView {
     }
 
     private void vaciarBufferYResponder(long inicioVaciadoMillis) {
-        // Logica de vaciado original sin cambios
         try {
             while (buffer.obtenerTamano() > 0) {
                 Thread.sleep(100);              
@@ -373,7 +364,7 @@ public class NativeCameraView implements PlatformView {
             int procesadosVaciado = procesadosTotal - framesProcesadosStream;
             int carasTotales = pool.framesCara.get();
 
-            // --- Iteracion 1: Calcular telemetria de fidelidad ---
+            // Calcular variacion de exposicion e ISO registrada durante la sesion
             double variacionExposicionMs = 0.0;
             int variacionIso = 0;
             if (exposicionMaxNs != Long.MIN_VALUE && exposicionMinNs != Long.MAX_VALUE) {
@@ -386,14 +377,14 @@ public class NativeCameraView implements PlatformView {
                     + " | expMin=" + exposicionMinNs + "ns, expMax=" + exposicionMaxNs + "ns"
                     + " | isoMin=" + isoMin + ", isoMax=" + isoMax);
 
-            // --- Iteracion 1: Metricas preparatorias ---
+            // Metricas de volumen y tiempo promedio de extraccion de ROIs
             long bytesRoi = bytesTotalesRoi.get();
             double kbPorSegundoPorRegion = (bytesRoi / 1024.0) / 60.0 / 3.0;
             double tiempoPromedioExtraccionMs = (carasTotales > 0)
                     ? (tiempoTotalExtraccionNs.get() / 1_000_000.0) / carasTotales
                     : 0.0;
 
-            // --- Iteracion 3: Escritura del archivo binario a disco ---
+            // Escritura secuencial del archivo binario comprimido a disco
             double tiempoEscrituraDiscoMs = 0.0;
             int framesEscritosDisco = 0;
             try {
@@ -428,14 +419,12 @@ public class NativeCameraView implements PlatformView {
             stats.put("procesadosVaciado", procesadosVaciado);
             stats.put("tiempoVaciado", tiempoVaciadoSegundos);
 
-            // Iteracion 1: Nuevos campos de telemetria
             stats.put("variacionExposicionMs", variacionExposicionMs);
             stats.put("variacionIso", variacionIso);
             stats.put("bytesTotalesRoi", bytesRoi);
             stats.put("kbPorSegundoPorRegion", kbPorSegundoPorRegion);
             stats.put("tiempoPromedioExtraccionMs", tiempoPromedioExtraccionMs);
 
-            // Iteracion 3: Metricas de escritura a disco
             stats.put("tiempoEscrituraDiscoMs", tiempoEscrituraDiscoMs);
             stats.put("framesEscritosDisco", framesEscritosDisco);
             

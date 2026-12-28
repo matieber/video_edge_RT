@@ -67,13 +67,13 @@ class _CameraPageState extends State<CameraPage> {
     }
   }
 
-  // Nuevo Timer especifico para el test visual
+  // Temporizador visual para la cuenta regresiva de captura en vivo
   void _startLiveTimer() {
     if (_timer != null) {
       _timer!.cancel();
     }
     setState(() {
-      _countDownSeconds = 60; // Forzamos los 30 segundos
+      _countDownSeconds = 60;
     });
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -103,15 +103,14 @@ void _iniciarTestLive() async {
     await platform.invokeMethod('startBenchmark');
     await Future.delayed(const Duration(seconds: 60));
 
-    // Aca terminan los 30 seg. Mostramos cartel de vaciando.
+    // Fin de captura: mostrar indicador de vaciado del buffer
     setState(() {
       _isFlushing = true;
     });
 
-    // Dart se va a quedar clavado en esta linea hasta que Java termine el buffer
+    // Espera a que la capa nativa vacie el buffer de frames y devuelva metricas
     final Map<dynamic, dynamic> stats = await platform.invokeMethod('stopBenchmark');
 
-    // Java termino, sacamos los carteles
     setState(() {
       _isRecording = false;
       _isFlushing = false;
@@ -130,13 +129,11 @@ void _iniciarTestLive() async {
         (stats['procesadosStream'] ?? 0).toInt(),
         (stats['procesadosVaciado'] ?? 0).toInt(),
         (stats['tiempoVaciado'] ?? 0).toDouble(),
-        // Iteracion 1: Nuevos campos de telemetria
         (stats['variacionExposicionMs'] ?? 0).toDouble(),
         (stats['variacionIso'] ?? 0).toInt(),
         (stats['bytesTotalesRoi'] ?? 0).toInt(),
         (stats['kbPorSegundoPorRegion'] ?? 0).toDouble(),
         (stats['tiempoPromedioExtraccionMs'] ?? 0).toDouble(),
-        // Iteracion 3: Metricas de escritura a disco
         (stats['tiempoEscrituraDiscoMs'] ?? 0).toDouble(),
         (stats['framesEscritosDisco'] ?? 0).toInt(),
     );
@@ -179,9 +176,7 @@ return Center(
                   height: screenSize.height * 0.65,
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.blue, width: 4),
-                    // Sacamos el borderRadius de aca, el ClipOval hace el trabajo
                   ),
-                  // Volvemos a usar clipper original
                   child: ClipOval(
                     clipper: clipper, 
                     child: const NativeCameraWidget(),
@@ -190,7 +185,7 @@ return Center(
             ),
           ),
           
-          // --- Cartel de Vaciado Superpuesto ---
+          // Indicador superpuesto durante el vaciado del buffer
           if (_isFlushing)
             Container(
               color: Colors.black.withOpacity(0.7),
@@ -209,10 +204,9 @@ return Center(
                 ),
               ),
             ),
-          // ------------------------------------
 
           Row(
-            mainAxisAlignment: MainAxisAlignment.center, // Centrado
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
             Padding(
               padding: const EdgeInsets.all(25),
@@ -317,7 +311,7 @@ return Center(
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.bolt),
-              label: 'Test Energía',
+              label: 'Test Energia',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.fact_check),
@@ -349,7 +343,7 @@ return Center(
   }
 
   _initCamera() async {
-    // Ya no inicializamos la camara de Dart, Java se encarga de todo.
+    // La inicializacion de camara se delega a la vista nativa en Android
     setState(() {
       _isLoading = false;
     });

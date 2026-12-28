@@ -25,7 +25,7 @@ public class BufferDeFrames {
         return lote;
     }
 
-    // Bloquea limpiamente si la cola está vacia hasta que CameraX ponga un frame nuevo
+    // Bloquea el hilo si la cola esta vacia hasta que ingrese un frame nuevo
     public FrameNativo extraerSiguiente() throws InterruptedException {
         return colaDeFrames.take();
     }

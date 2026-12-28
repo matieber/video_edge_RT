@@ -8,8 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'servicio_transferencia.dart';
 
-/// Pantalla Estado 1: Configuración Previa (Pre-Test) para la rama Java-MediaPipe.
-/// Se muestra en la pestaña central de CameraPage.
+/// Pantalla de configuracion previa para las pruebas energeticas de Online-MP-ROI.
 class PaginaPruebaEnergiaJava extends StatefulWidget {
   const PaginaPruebaEnergiaJava({super.key});
 
@@ -24,7 +23,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
 
   String? _mensajeEstado;
   bool _estaIniciando = false;
-  int _iteracionesSeleccionadas = 32; // 32 para prueba de laboratorio, 4 o 1 para desarrollo rápido
+  int _iteracionesSeleccionadas = 32; // 32 para ensayo completo, 1-4 para pruebas cortas
 
   @override
   void dispose() {
@@ -65,7 +64,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
     return carpetaDocumentosApp.path;
   }
 
-  /// Busca el archivo de video en el almacenamiento local según las especificaciones del dataset
+  /// Busca el archivo de video en el almacenamiento local del dispositivo
   Future<File?> _buscarArchivoVideo(String nombreArchivo) async {
     final rutasCandidatas = [
       '/storage/emulated/0/Download/dataset/vid_testing_energetico/$nombreArchivo',
@@ -92,7 +91,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
     try {
       await _verificarPermisos();
 
-      // Determinar qué videos se necesitan según la cantidad de iteraciones
+      // Determinar que videos se necesitan segun la cantidad de iteraciones
       final int cantidadVideosRequeridos =
           _iteracionesSeleccionadas < 4 ? _iteracionesSeleccionadas : 4;
       final Map<String, File> mapaVideos = {};
@@ -117,10 +116,10 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
         return;
       }
 
-      // 1. Consultar porcentaje entero de batería al sistema (batt_start)
+      // Consultar porcentaje entero inicial de bateria (batt_start)
       final int battStart = await _bateria.batteryLevel;
 
-      // 2. Crear archivo CSV de salida (resultados_java.csv) y escribir encabezados
+      // Crear archivo CSV de salida (resultados_java.csv) y escribir encabezados
       final String rutaDirectorio = await _obtenerDirectorioAlmacenamiento();
       final File archivoCsv = File('$rutaDirectorio/resultados_java.csv');
       if (await archivoCsv.exists()) {
@@ -132,18 +131,18 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
           'iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops\n';
       await archivoCsv.writeAsString(cabeceraCsv, mode: FileMode.write, flush: true);
 
-      // 3. Activar FLAG_KEEP_SCREEN_ON para que la pantalla no se apague
+      // Mantener pantalla encendida y CPU activa durante toda la corrida
       await WakelockPlus.enable();
 
-      // 4 y 5. Fijar brillo de pantalla al mínimo (0.01 = 1%)
+      // Fijar brillo de pantalla al minimo operativo (0.01 = 1%)
       await _brilloPantalla.setScreenBrightness(0.01);
 
       debugPrint(
-          '[PRUEBA ENERGIA JAVA] Estado 2 activado. batt_start=$battStart, CSV=${archivoCsv.path}');
+          '[PRUEBA ENERGIA JAVA] Inicio de prueba. batt_start=$battStart, CSV=${archivoCsv.path}');
 
       if (!mounted) return;
 
-      // 6. Transición a la pantalla negra minimalista para la ejecución del bucle
+      // Abrir pantalla negra de ejecucion del bucle
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (context) => PaginaEjecucionPruebaEnergiaJava(
@@ -157,7 +156,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
         ),
       );
 
-      // Al regresar (cuando finalice la prueba o se cierre)
+      // Restaurar configuracion de pantalla al finalizar
       await _brilloPantalla.resetScreenBrightness();
       await WakelockPlus.disable();
 
@@ -168,7 +167,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
         });
       }
     } catch (e) {
-      debugPrint('[PRUEBA ENERGIA JAVA] Error en inicialización: $e');
+      debugPrint('[PRUEBA ENERGIA JAVA] Error en inicializacion: $e');
       await _brilloPantalla.resetScreenBrightness();
       await WakelockPlus.disable();
       if (mounted) {
@@ -196,7 +195,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Prueba Energética — Java-MediaPipe',
+              'Prueba Energetica - Java-MediaPipe',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 20,
@@ -205,7 +204,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Procesamiento en vivo con inyección de cuadros simulada (30 FPS) y transmisión de sesion_roi.bin al servidor Go.',
+              'Procesamiento en vivo con inyeccion de cuadros simulada (30 FPS) y transmision de sesion_roi.bin al servidor Go.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
@@ -214,7 +213,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
               controller: _controladorIp,
               keyboardType: TextInputType.text,
               decoration: const InputDecoration(
-                labelText: 'Dirección IP del Servidor Go',
+                labelText: 'Direccion IP del Servidor Go',
                 hintText: 'Ej: 192.168.1.112',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.lan),
@@ -230,10 +229,10 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
               ),
               isExpanded: true,
               items: const [
-                DropdownMenuItem(value: 32, child: Text('32 (Prueba completa spec)')),
+                DropdownMenuItem(value: 32, child: Text('32 (Prueba completa)')),
                 DropdownMenuItem(value: 4, child: Text('4 (1 ciclo V1..V4)')),
-                DropdownMenuItem(value: 3, child: Text('3 (Prueba rápida V1..V3)')),
-                DropdownMenuItem(value: 1, child: Text('1 (Prueba mínima solo V1)')),
+                DropdownMenuItem(value: 3, child: Text('3 (Prueba rapida V1..V3)')),
+                DropdownMenuItem(value: 1, child: Text('1 (Prueba minima solo V1)')),
               ],
               onChanged: (valor) {
                 if (valor != null) {
@@ -279,7 +278,7 @@ class _PaginaPruebaEnergiaJavaState extends State<PaginaPruebaEnergiaJava> {
   }
 }
 
-/// Pantalla de Ejecución y Resumen Final (Estados 2, 3 y 4 de la spec para Java-MediaPipe).
+/// Pantalla de ejecucion de iteraciones y resumen final para Java-MediaPipe.
 class PaginaEjecucionPruebaEnergiaJava extends StatefulWidget {
   final String ipServidor;
   final int battStart;
@@ -318,13 +317,12 @@ class _PaginaEjecucionPruebaEnergiaJavaState
   @override
   void initState() {
     super.initState();
-    // Iniciar bucle de ejecución de la prueba energética
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _ejecutarBuclePrueba();
     });
   }
 
-  /// Bucle principal de ejecución de las N iteraciones (Estado 3 de la spec)
+  /// Bucle principal de ejecucion de las N iteraciones
   Future<void> _ejecutarBuclePrueba() async {
     try {
       final String rutaSalidaBin = '${widget.rutaDirectorioTemporal}/sesion_roi.bin';
@@ -336,23 +334,21 @@ class _PaginaEjecucionPruebaEnergiaJavaState
           _iteracionActual = k;
         });
 
-        // 1. Determinar el video según la secuencia cíclica ((k - 1) mod 4) + 1
+        // Seleccionar el video segun la secuencia ciclica ((k - 1) mod 4) + 1
         final int indiceVideo = ((k - 1) % 4) + 1;
         final String idVideo = 'V$indiceVideo';
         final File? archivoVideo = widget.mapaVideos[idVideo];
 
         if (archivoVideo == null || !await archivoVideo.exists()) {
-          throw FileSystemException('Video no disponible para la iteración', idVideo);
+          throw FileSystemException('Video no disponible para la iteracion', idVideo);
         }
 
-        // Imprimir en terminal únicamente la iteración en curso
-        print('Iteración número $k');
+        print('Iteracion numero $k');
 
-        // 2. Etapa 1 — T_grab: en Java es 0.000 (captura y procesamiento en vivo)
+        // En arquitectura online la captura y el procesamiento corren en paralelo (T_grab = 0)
         const double tGrabS = 0.000;
 
-        // 3. Etapa 2 — T_proc: Inyección de frames a 30 FPS y procesamiento MediaPipe en Java
-        // Se ejecuta InyectorVideoMediaPipe en Java y genera sesion_roi.bin
+        // Inyeccion de frames a 30 FPS y procesamiento MediaPipe en Java (genera sesion_roi.bin)
         final Map<dynamic, dynamic> resultadosNativos =
             await _canalPlataforma.invokeMethod('procesarVideoEnergia', {
           'videoPath': archivoVideo.path,
@@ -368,19 +364,19 @@ class _PaginaEjecucionPruebaEnergiaJavaState
         final File archivoBinarioGenerado = File(rutaSalidaBin);
         if (!await archivoBinarioGenerado.exists()) {
           throw FileSystemException(
-              'No se generó el archivo sesion_roi.bin esperado', rutaSalidaBin);
+              'No se genero el archivo sesion_roi.bin esperado', rutaSalidaBin);
         }
 
-        // 4. Etapa 3 — T_transf: Transferencia HTTP de sesion_roi.bin al servidor Go
+        // Transferencia HTTP de sesion_roi.bin al servidor Go
         final double tTransfS = await ServicioTransferencia.subirArchivoBinarioRoi(
           ipServidor: widget.ipServidor,
           archivoBinario: archivoBinarioGenerado,
         );
 
-        // 5. Cálculo de tiempo total de la iteración: T_iter = T_grab + T_proc + T_transf
+        // Tiempo total de la iteracion: T_iter = T_grab + T_proc + T_transf
         final double tIterS = tGrabS + tProcS + tTransfS;
 
-        // 6. En la iteración final se registra batt_end y battLevelDrops; en las anteriores '-'
+        // En la iteracion final se registra batt_end y battLevelDrops; en las anteriores '-'
         String battEndStr = '-';
         String battLevelDropsStr = '-';
 
@@ -393,7 +389,7 @@ class _PaginaEjecucionPruebaEnergiaJavaState
           battLevelDropsStr = '$battLevelDrops';
         }
 
-        // 7. Escritura inmediata (append + flush) en resultados_java.csv
+        // Escritura inmediata (append + flush) en resultados_java.csv
         final int tamanoBytesBin = await archivoBinarioGenerado.length();
         final double tamTransfMb = tamanoBytesBin / (1024.0 * 1024.0);
         final double velTransfMb = tTransfS > 0 ? (tamTransfMb / tTransfS) : 0.0;
@@ -404,7 +400,7 @@ class _PaginaEjecucionPruebaEnergiaJavaState
         await widget.archivoCsv.writeAsString(filaCsv, mode: FileMode.append, flush: true);
       }
 
-      // Finalización exitosa: restaurar brillo del sistema y liberar wakelock
+      // Restaurar brillo del sistema y liberar wakelock al concluir
       await _brilloPantalla.resetScreenBrightness();
       await WakelockPlus.disable();
 
@@ -414,12 +410,12 @@ class _PaginaEjecucionPruebaEnergiaJavaState
         });
       }
     } catch (e, stack) {
-      debugPrint('[PRUEBA ENERGIA JAVA] Error en ejecución del bucle: $e\n$stack');
+      debugPrint('[PRUEBA ENERGIA JAVA] Error en ejecucion del bucle: $e\n$stack');
       await _brilloPantalla.resetScreenBrightness();
       await WakelockPlus.disable();
       if (mounted) {
         setState(() {
-          _mensajeError = 'Error durante la ejecución: $e';
+          _mensajeError = 'Error durante la ejecucion: $e';
         });
       }
     }
@@ -428,7 +424,7 @@ class _PaginaEjecucionPruebaEnergiaJavaState
   @override
   Widget build(BuildContext context) {
     if (_estaFinalizado) {
-      // Estado 4: Pantalla de Resumen Final
+      // Pantalla de resumen final
       return Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(
@@ -452,12 +448,12 @@ class _PaginaEjecucionPruebaEnergiaJavaState
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
                       children: [
-                        _construirFilaResumen('Batería inicial (batt_start):', '${widget.battStart}%'),
+                        _construirFilaResumen('Bateria inicial (batt_start):', '${widget.battStart}%'),
                         const Divider(),
-                        _construirFilaResumen('Batería final (batt_end):', '$_battEnd%'),
+                        _construirFilaResumen('Bateria final (batt_end):', '$_battEnd%'),
                         const Divider(),
                         _construirFilaResumen(
-                          'Caída de batería (battLevelDrops):',
+                          'Caida de bateria (battLevelDrops):',
                           '$_battLevelDrops%',
                           esDestacado: true,
                         ),
@@ -474,7 +470,7 @@ class _PaginaEjecucionPruebaEnergiaJavaState
                 const SizedBox(height: 28),
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Volver al Menú'),
+                  child: const Text('Volver al Menu'),
                 ),
               ],
             ),
@@ -515,14 +511,14 @@ class _PaginaEjecucionPruebaEnergiaJavaState
       );
     }
 
-    // Estados 2 y 3: Pantalla negra absoluta (#000000) con texto minimalista (#222222)
+    // Pantalla negra absoluta (#000000) con indicador minimalista (#222222)
     return PopScope(
       canPop: false,
       child: Scaffold(
         backgroundColor: const Color(0xFF000000),
         body: Center(
           child: Text(
-            'Iteración $_iteracionActual/${widget.totalIteraciones}',
+            'Iteracion $_iteracionActual/${widget.totalIteraciones}',
             style: const TextStyle(
               color: Color(0xFF222222),
               fontSize: 24,

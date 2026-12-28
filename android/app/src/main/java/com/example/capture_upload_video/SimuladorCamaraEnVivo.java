@@ -51,14 +51,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Mantiene la cámara frontal física encendida y transmitiendo con la misma sesión CameraX
- * de dos streams que NativeCameraView (Preview + ImageAnalysis a 1280x720 y 30 FPS con
- * configuración ISP equivalente) durante la ventana de inyección de video pregrabado,
- * descartando todos los cuadros de la cámara física sin procesarlos.
+ * Mantiene la camara frontal fisica encendida con la misma sesion CameraX de dos streams
+ * que NativeCameraView (Preview + ImageAnalysis a 1280x720 y 30 FPS con configuracion ISP
+ * equivalente) durante la inyeccion de video pregrabado, descartando sus cuadros sin procesarlos.
  *
  * El stream Preview se drena en una SurfaceTexture respaldada por un contexto EGL14 1x1
  * offscreen (con respaldo a ImageReader PRIVATE), conservando la pantalla en negro absoluto
- * (#000000) para mantener paridad de panel OLED con flut_testing.
+ * (#000000) para mantener paridad de panel OLED con Base-Flutter-Testing.
  */
 @OptIn(markerClass = ExperimentalCamera2Interop.class)
 public class SimuladorCamaraEnVivo {
@@ -107,7 +106,7 @@ public class SimuladorCamaraEnVivo {
     }
 
     /**
-     * Inicia la cámara frontal física con reintentos ante fallos transitorios del HAL Camera2.
+     * Inicia la camara frontal fisica con reintentos ante fallos transitorios del HAL Camera2.
      */
     public void iniciar() throws Exception {
         Exception ultimoError = null;
@@ -162,7 +161,7 @@ public class SimuladorCamaraEnVivo {
                         ))
                         .build();
 
-                // 1. Stream Preview real drenado fuera de pantalla (sin encender píxeles OLED)
+                // Stream Preview drenado fuera de pantalla (sin encender pixeles OLED)
                 Preview preview = new Preview.Builder()
                         .setResolutionSelector(selector720p)
                         .build();
@@ -192,7 +191,7 @@ public class SimuladorCamaraEnVivo {
                     });
                 });
 
-                // 2. Stream ImageAnalysis en YUV_420_888 descartando cada cuadro sin procesarlo
+                // Stream ImageAnalysis en YUV_420_888 descartando cada cuadro sin procesarlo
                 ImageAnalysis.Builder builderAnalisis = new ImageAnalysis.Builder()
                         .setResolutionSelector(selector720p)
                         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
@@ -216,7 +215,7 @@ public class SimuladorCamaraEnVivo {
                         analizador
                 );
 
-                // Bloqueo fotométrico AE/AWB equivalente al de NativeCameraView durante la sesión
+                // Bloqueo fotometrico AE/AWB equivalente al de NativeCameraView durante la sesion
                 configurarBloqueoFotometrico(true);
 
             } catch (Throwable t) {
@@ -239,7 +238,7 @@ public class SimuladorCamaraEnVivo {
             throw new RuntimeException(error);
         }
 
-        // Confirmar que el sensor físico comenzó a entregar cuadros antes de iniciar la inyección
+        // Confirmar que el sensor fisico comenzo a entregar cuadros antes de iniciar la inyeccion
         long limiteEspera = System.currentTimeMillis() + TIMEOUT_PRIMER_FRAME_MS;
         while (framesAnalisis.get() == 0 && System.currentTimeMillis() < limiteEspera) {
             Thread.sleep(25);
@@ -250,7 +249,7 @@ public class SimuladorCamaraEnVivo {
     }
 
     /**
-     * Detiene y libera la cámara física y los recursos offscreen de forma idempotente y sincronizada.
+     * Detiene y libera la camara fisica y los recursos offscreen de forma idempotente y sincronizada.
      */
     public synchronized void detener() {
         if (!detenido.compareAndSet(false, true)) {
@@ -266,7 +265,7 @@ public class SimuladorCamaraEnVivo {
     private void limpiarRecursosInternos() {
         activo.set(false);
 
-        // 1. Desvincular CameraX en el hilo principal
+        // Desvincular CameraX en el hilo principal
         final ProcessCameraProvider proveedor = proveedorCamara;
         if (proveedor != null) {
             CountDownLatch latchUnbind = new CountDownLatch(1);
@@ -288,7 +287,7 @@ public class SimuladorCamaraEnVivo {
             }
         }
 
-        // 2. Esperar a que CameraX devuelva el Surface del Preview antes de destruir EGL
+        // Esperar a que CameraX devuelva el Surface del Preview antes de destruir EGL
         final CountDownLatch latchSurface = latchSurfaceLiberada;
         if (latchSurface != null) {
             try {
@@ -299,7 +298,7 @@ public class SimuladorCamaraEnVivo {
             latchSurfaceLiberada = null;
         }
 
-        // 3. Garantizar liberación de SurfaceTexture / EGL / ImageReader en su hilo propietario
+        // Garantizar liberacion de SurfaceTexture / EGL / ImageReader en su hilo propietario
         final Handler h = eglHandler;
         if (h != null) {
             CountDownLatch latchEgl = new CountDownLatch(1);

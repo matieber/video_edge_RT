@@ -24,11 +24,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Inyector de cuadros de video pregrabado para pruebas de consumo energético.
- * Utiliza decodificación nativa por hardware (MediaExtractor + MediaCodec) con
- * conversión matemática YUV420 a RGB ultrarrápida (bloques de memoria primitiva y aritmética entera BT.601),
- * manteniendo el 100% de fidelidad (sin pérdidas JPG) e inyectando los cuadros con cadencia
- * estricta de 30 FPS constantes (1 frame cada 33.333 ms) directamente al pipeline de MediaPipe.
+ * Inyector de cuadros de video pregrabado para pruebas de consumo energetico.
+ * Utiliza decodificacion nativa por hardware (MediaExtractor + MediaCodec) con
+ * conversion YUV420 a RGB en punto fijo BT.601, manteniendo fidelidad sin perdidas
+ * e inyectando los cuadros con cadencia constante de 30 FPS al pipeline de MediaPipe.
  */
 public class InyectorVideoMediaPipe {
     private static final String TAG = "InyectorVideoMP";
@@ -44,15 +43,15 @@ public class InyectorVideoMediaPipe {
     private final BufferDeFrames buffer;
     private final PoolDeDetectores pool;
 
-    // Tope máximo de frames decodificados acumulados en BufferDeFrames (40 frames = 4 lotes de 10 ~147 MB)
-    // Evita que en dispositivos con menos RAM (ej. 3 GB) se acumulen cientos de Bitmaps sin reciclar y lmkd mate el proceso
+    // Tope maximo de frames decodificados acumulados en BufferDeFrames (40 frames = 4 lotes de 10 ~147 MB)
+    // Evita que en dispositivos con menos RAM (ej. 3 GB) se acumulen demasiados Bitmaps en memoria nativa
     private static final int MAX_FRAMES_EN_BUFFER = 40;
 
-    // Ventana exacta de cámara física activa (60.0 s), en simetría con RecordingSimulator (flut_testing)
-    // y con la captura real de 60 s en extraccion_roi, evitando que el backpressure estire el encendido de cámara
+    // Ventana fija de camara fisica activa (60.0 s), en simetria con RecordingSimulator (Base-Flutter-Testing)
+    // y con la captura real de 60 s en Online-MP-ROI
     private static final long DURACION_CAMARA_FISICA_MS = 60_000L;
 
-    // Cola acotada para pre-decodificar frames por hardware sin saturar la memoria RAM (máx 5 frames ~18 MB)
+    // Cola acotada para pre-decodificar frames por hardware sin saturar la RAM (max 5 frames ~18 MB)
     private final BlockingQueue<FrameNativo> preCola;
     private final AtomicBoolean decodificacionTerminada = new AtomicBoolean(false);
 
@@ -66,7 +65,7 @@ public class InyectorVideoMediaPipe {
 
         this.buffer = new BufferDeFrames();
         this.pool = new PoolDeDetectores(contexto, buffer, cantidadHilos, tamanoLote);
-        this.preCola = new ArrayBlockingQueue<>(5); // Máximo 5 frames en RAM
+        this.preCola = new ArrayBlockingQueue<>(5); // Maximo 5 frames en RAM
     }
 
     public Map<String, Object> ejecutar() throws Exception {
@@ -75,9 +74,8 @@ public class InyectorVideoMediaPipe {
             throw new IOException("El archivo de video no existe: " + videoPath);
         }
 
-        // 0. Encender la cámara frontal física (Preview offscreen + ImageAnalysis descartado)
-        // para contabilizar el consumo real del sensor CMOS + ISP durante exactamente 60.0 s,
-        // sin procesar ningún fotograma proveniente de la cámara.
+        // Encender la camara frontal fisica (Preview offscreen + ImageAnalysis descartado)
+        // para contabilizar el consumo real del sensor CMOS + ISP durante 60.0 s sin procesar sus frames
         SimuladorCamaraEnVivo simuladorCamara = new SimuladorCamaraEnVivo(contexto, lifecycleOwner);
         simuladorCamara.iniciar();
 
@@ -88,17 +86,17 @@ public class InyectorVideoMediaPipe {
         });
 
         try {
-        // 1. Iniciar el pool de detectores de MediaPipe
+        // Iniciar el pool de detectores de MediaPipe
         pool.iniciar();
 
-        // 2. Cronometrar T_proc y programar el apagado estricto de la cámara física a los 60.0 s
+        // Cronometrar T_proc y programar el apagado de la camara fisica a los 60.0 s
         long inicioProc = System.currentTimeMillis();
         temporizadorCamara.schedule(() -> {
-            Log.i(TAG, "Corte de cámara física a los 60.0 s exactos");
+            Log.i(TAG, "Corte de camara fisica a los 60.0 s exactos");
             simuladorCamara.detener();
         }, DURACION_CAMARA_FISICA_MS, TimeUnit.MILLISECONDS);
 
-        // 3. Configurar decodificador nativo por hardware (MediaExtractor + MediaCodec)
+        // Configurar decodificador nativo por hardware (MediaExtractor + MediaCodec)
         MediaExtractor extractor = new MediaExtractor();
         extractor.setDataSource(videoPath);
 
@@ -116,7 +114,7 @@ public class InyectorVideoMediaPipe {
 
         if (videoTrackIndex < 0 || format == null) {
             extractor.release();
-            throw new IOException("No se encontró pista de video en " + videoPath);
+            throw new IOException("No se encontro pista de video en " + videoPath);
         }
 
         extractor.selectTrack(videoTrackIndex);
@@ -130,7 +128,7 @@ public class InyectorVideoMediaPipe {
         codec.configure(format, null, null, 0);
         codec.start();
 
-        // 4. Hilo decodificador por hardware con conversión optimizada
+        // Hilo decodificador por hardware con conversion YUV -> ARGB en memoria
         final int videoWidth = width;
         final int videoHeight = height;
         final int videoRotation = rotation;
@@ -196,14 +194,14 @@ public class InyectorVideoMediaPipe {
         }, "MediaCodecHardwareThread");
         hiloDecodificador.start();
 
-        // 5. Pre-buffering: Esperar a que la preCola tenga al menos 3 frames listos
+        // Pre-buffering: esperar a que la preCola tenga al menos 3 frames listos
         while (preCola.size() < 3 && !decodificacionTerminada.get()) {
             Thread.sleep(10);
         }
 
         final java.util.concurrent.atomic.AtomicInteger framesInyectados = new java.util.concurrent.atomic.AtomicInteger(0);
 
-        // 6. Inyección con cadencia de 30 FPS exactos (1 frame cada 33.333 ms, sin deriva acumulada)
+        // Inyeccion con cadencia constante de 30 FPS (1 frame cada 33.333 ms, sin deriva acumulada)
         Thread hiloInyector = new Thread(() -> {
             try {
                 long inicioInyeccionNs = System.nanoTime();
@@ -211,7 +209,7 @@ public class InyectorVideoMediaPipe {
                 final long periodoFrameNs = 33_333_333L; // 33.333333 ms por frame
 
                 while (!decodificacionTerminada.get() || !preCola.isEmpty()) {
-                    // Backpressure sobre BufferDeFrames para no superar el límite de RAM nativa en dispositivos de 3 GB
+                    // Backpressure sobre BufferDeFrames para acotar el uso de RAM nativa en equipos de 3 GB
                     while (buffer.obtenerTamano() >= MAX_FRAMES_EN_BUFFER && !Thread.currentThread().isInterrupted()) {
                         Thread.sleep(5);
                     }
@@ -236,30 +234,29 @@ public class InyectorVideoMediaPipe {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
-                Log.e(TAG, "Error en inyección a buffer: " + e.getMessage(), e);
+                Log.e(TAG, "Error en inyeccion a buffer: " + e.getMessage(), e);
             }
         }, "InyectorCadencia30FPS");
 
         hiloInyector.start();
         hiloInyector.join();
 
-        // 6b. Asegurar el apagado de la cámara física si la inyección terminó antes de los 60.0 s
-        // (si ya se apagó a los 60.0 s exactos por el temporizador, detener() es idempotente)
+        // Asegurar el apagado de la camara fisica si la inyeccion termino antes de los 60.0 s
         temporizadorCamara.shutdownNow();
         simuladorCamara.detener();
 
-        // 7. Vaciado del buffer: esperar a que los hilos de MediaPipe terminen de procesar todos los frames inyectados
+        // Vaciado del buffer: esperar a que los hilos de MediaPipe procesen todos los frames inyectados
         int totalInyectados = framesInyectados.get();
         long timeoutMs = System.currentTimeMillis() + 120000L;
         while (pool.framesProcesados.get() < totalInyectados && System.currentTimeMillis() < timeoutMs) {
             Thread.sleep(20);
         }
-        Thread.sleep(100); // Margen para concluir la adición del último lote a la lista en RAM
+        Thread.sleep(100); // Margen para concluir la adicion del ultimo lote a la lista en RAM
 
-        // 8. Detener el pool de MediaPipe
+        // Detener el pool de MediaPipe
         pool.detener();
 
-        // 9. Escritura del archivo binario sesion_roi.bin a disco
+        // Escritura del archivo binario sesion_roi.bin a disco
         List<FrameRoisExtraidos> framesExtraidos = pool.obtenerFramesExtraidos();
         int framesEscritosDisco = 0;
         try {
@@ -269,7 +266,7 @@ public class InyectorVideoMediaPipe {
             buffer.limpiarTodo();
         }
 
-        // 10. Detener cronómetro T_proc y generar estadísticas
+        // Detener cronometro T_proc y armar estadisticas
         long finProc = System.currentTimeMillis();
         double tProcS = (finProc - inicioProc) / 1000.0;
         int framesProcTotal = pool.framesProcesados.get();
@@ -292,15 +289,15 @@ public class InyectorVideoMediaPipe {
 
         return stats;
         } finally {
-            // Garantizar el cierre del temporizador y la liberación de la cámara física ante cualquier excepción
+            // Garantizar el cierre del temporizador y la liberacion de la camara fisica ante cualquier excepcion
             temporizadorCamara.shutdownNow();
             simuladorCamara.detener();
         }
     }
 
     /**
-     * Conversor matemático ultrarrápido YUV_420_888 a ARGB_8888 sin pérdida (ITU-R BT.601).
-     * Reutiliza arrays primitivos en memoria para evitar llamadas JNI por píxel y presión sobre el GC.
+     * Conversor YUV_420_888 a ARGB_8888 en punto fijo (ITU-R BT.601).
+     * Reutiliza arrays primitivos en memoria para evitar llamadas JNI por pixel y presion sobre el GC.
      */
     private static class ConversorYuvFast {
         private final int width;

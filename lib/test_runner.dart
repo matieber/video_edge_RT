@@ -17,13 +17,11 @@ class TestRunner {
       int procesadosStream,
       int procesadosVaciado,
       double tiempoVaciado,
-      // Iteracion 1: Nuevos campos de telemetria
       double variacionExposicionMs,
       int variacionIso,
       int bytesTotalesRoi,
       double kbPorSegundoPorRegion,
       double tiempoPromedioExtraccionMs,
-      // Iteracion 3: Metricas de escritura a disco
       double tiempoEscrituraDiscoMs,
       int framesEscritosDisco) async {
     
@@ -44,13 +42,13 @@ class TestRunner {
     Rostros Detectados: $caras
     Proc. en Stream: $procesadosStream (FPS: ${fpsModeloStream.toStringAsFixed(2)})
     Proc. en Vaciado: $procesadosVaciado (FPS: ${fpsVaciado.toStringAsFixed(2)})
-    --- TELEMETRIA ISP (Iteracion 1) ---
+    --- TELEMETRIA ISP ---
     Variacion Exposicion: ${variacionExposicionMs.toStringAsFixed(4)} ms
     Variacion ISO: $variacionIso
     Bytes Totales ROI: $bytesTotalesRoi
     KB/s por Region: ${kbPorSegundoPorRegion.toStringAsFixed(4)}
     Tiempo Prom. Extraccion: ${tiempoPromedioExtraccionMs.toStringAsFixed(4)} ms
-    --- ESCRITURA DISCO (Iteracion 3) ---
+    --- ESCRITURA DISCO ---
     Frames Escritos a Disco: $framesEscritosDisco
     Tiempo Escritura Disco: ${tiempoEscrituraDiscoMs.toStringAsFixed(2)} ms
     -------------------------------------
@@ -93,7 +91,6 @@ class TestRunner {
     
     final archivoCsv = File(rutaCsvLive);
     if (!await archivoCsv.exists()) {
-      // Cabecera con todos los campos incluyendo Iteracion 3
       await archivoCsv.writeAsString(
         "Configuracion,Duracion_s,Disp_Hardware,Guardados_RAM,Procesados_Total,Caras_Detectadas,"
         "Proc_Stream,Proc_Vaciado,Tiempo_Vaciado_s,FPS_Camara,FPS_Modelo_Stream,FPS_Vaciado,"
