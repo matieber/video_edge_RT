@@ -24,7 +24,7 @@ class TestRunner {
       int procesadosStream,
       int procesadosVaciado,
       double tiempoVaciado,
-      // Iteracion 1: Nuevos campos de telemetria
+      // Campos de telemetria del sensor y extraccion de ROIs
       double variacionExposicionMs,
       int variacionIso,
       int bytesTotalesRoi,
@@ -33,7 +33,7 @@ class TestRunner {
       double porcentajeAhorro,
       double kbPorSegundoPorRegion,
       double tiempoPromedioExtraccionMs,
-      // Iteracion 3: Metricas de compresion y escritura a disco
+      // Metricas de compresion y escritura a disco
       double tiempoCompresionMs,
       double tiempoEscrituraDiscoMs,
       int framesEscritosDisco) async {
@@ -55,7 +55,7 @@ class TestRunner {
     Rostros Detectados: $caras
     Proc. en Stream: $procesadosStream (FPS: ${fpsModeloStream.toStringAsFixed(2)})
     Proc. en Vaciado: $procesadosVaciado (FPS: ${fpsVaciado.toStringAsFixed(2)})
-    --- TELEMETRIA ISP (Iteracion 1) ---
+    --- TELEMETRIA ISP ---
     Variacion Exposicion: ${variacionExposicionMs.toStringAsFixed(4)} ms
     Variacion ISO: $variacionIso
     Bytes Totales ROI: $bytesTotalesRoi
@@ -64,7 +64,7 @@ class TestRunner {
     Porcentaje Ahorro: ${porcentajeAhorro.toStringAsFixed(2)} %
     KB/s por Region: ${kbPorSegundoPorRegion.toStringAsFixed(4)}
     Tiempo Prom. Extraccion: ${tiempoPromedioExtraccionMs.toStringAsFixed(4)} ms
-    --- COMPRESION Y ESCRITURA DISCO (Iteracion 3) ---
+    --- COMPRESION Y ESCRITURA DISCO ---
     Frames Escritos a Disco: $framesEscritosDisco
     Tiempo Compresion: ${tiempoCompresionMs.toStringAsFixed(2)} ms
     Tiempo Escritura Disco: ${tiempoEscrituraDiscoMs.toStringAsFixed(2)} ms

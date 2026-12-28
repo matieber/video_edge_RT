@@ -61,13 +61,13 @@ class _CameraPageState extends State<CameraPage> {
     }
   }
 
-  // Nuevo Timer especifico para el test visual
+  // Temporizador visual para la sesion de captura en vivo
   void _startLiveTimer() {
     if (_timer != null) {
       _timer!.cancel();
     }
     setState(() {
-      _countDownSeconds = 60; // Forzamos los 30 segundos
+      _countDownSeconds = 60;
     });
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -97,15 +97,14 @@ void _iniciarTestLive() async {
     await platform.invokeMethod('startBenchmark');
     await Future.delayed(const Duration(seconds: 60));
 
-    // Aca terminan los 30 seg. Mostramos cartel de vaciando.
+    // Al finalizar la ventana de captura, muestra el indicador de vaciado del buffer
     setState(() {
       _isFlushing = true;
     });
 
-    // Dart se va a quedar clavado en esta linea hasta que Java termine el buffer
+    // Espera a que el lado nativo termine de procesar el buffer y escribir a disco
     final Map<dynamic, dynamic> stats = await platform.invokeMethod('stopBenchmark');
 
-    // Java termino, sacamos los carteles
     setState(() {
       _isRecording = false;
       _isFlushing = false;
@@ -124,7 +123,7 @@ void _iniciarTestLive() async {
         (stats['procesadosStream'] ?? 0).toInt(),
         (stats['procesadosVaciado'] ?? 0).toInt(),
         (stats['tiempoVaciado'] ?? 0).toDouble(),
-        // Iteracion 1: Nuevos campos de telemetria
+        // Campos de telemetria del sensor y extraccion de ROIs
         (stats['variacionExposicionMs'] ?? 0).toDouble(),
         (stats['variacionIso'] ?? 0).toInt(),
         (stats['bytesTotalesRoi'] ?? 0).toInt(),
@@ -133,7 +132,7 @@ void _iniciarTestLive() async {
         (stats['porcentajeAhorro'] ?? 0).toDouble(),
         (stats['kbPorSegundoPorRegion'] ?? 0).toDouble(),
         (stats['tiempoPromedioExtraccionMs'] ?? 0).toDouble(),
-        // Iteracion 3: Metricas de compresion y escritura a disco
+        // Metricas de compresion y escritura a disco
         (stats['tiempoCompresionMs'] ?? 0).toDouble(),
         (stats['tiempoEscrituraDiscoMs'] ?? 0).toDouble(),
         (stats['framesEscritosDisco'] ?? 0).toInt(),
@@ -177,9 +176,7 @@ return Center(
                   height: screenSize.height * 0.65,
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.blue, width: 4),
-                    // Sacamos el borderRadius de aca, el ClipOval hace el trabajo
                   ),
-                  // Volvemos a usar clipper original
                   child: ClipOval(
                     clipper: clipper, 
                     child: const NativeCameraWidget(),
@@ -188,7 +185,7 @@ return Center(
             ),
           ),
           
-          // --- Cartel de Vaciado Superpuesto ---
+          // Indicador superpuesto durante el vaciado del buffer
           if (_isFlushing)
             Container(
               color: Colors.black.withOpacity(0.7),
@@ -207,17 +204,16 @@ return Center(
                 ),
               ),
             ),
-          // ------------------------------------
 
           Row(
-            mainAxisAlignment: MainAxisAlignment.center, // Centrado
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
             Padding(
               padding: const EdgeInsets.all(25),
               child: FloatingActionButton(
                 heroTag: "record",
                 backgroundColor: _isFlushing ? Colors.grey : Colors.red,
-                // Deshabilitar boton si esta vaciando
+                // Deshabilitar boton mientras se vacia el buffer
                 onPressed: _isFlushing ? null : () => _iniciarTestLive(),
                 child: Icon(_isRecording ? Icons.stop : Icons.camera_front),
               ),
@@ -347,7 +343,7 @@ return Center(
   }
 
   _initCamera() async {
-    // Ya no inicializamos la camara de Dart, Java se encarga de todo.
+    // La camara se inicializa y gestiona de forma nativa en Android
     setState(() {
       _isLoading = false;
     });
