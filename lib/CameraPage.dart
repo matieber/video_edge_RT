@@ -206,7 +206,6 @@ class _CameraPageState extends State<CameraPage> {
     ]));
   }
 
-  // Aca modifique para agregar el boton de test
   Widget _getConfigurationPage() {
     return Center(child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
