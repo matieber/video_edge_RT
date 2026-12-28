@@ -187,10 +187,10 @@ class FrameChecker{
     final List<Future<List<bool>>> futures = [];
     final rootIsolateToken = RootIsolateToken.instance!;
 
-    int parts = 8; // 8 isolates para paralelizar en los núcleos de CPU
+    int parts = 8; // 8 isolates para paralelizar en los nucleos de CPU
     int partSize = (framesPaths.length / parts).ceil();
 
-    // 2. Tiempo de ML 
+    // Tiempo de inferencia ML
     final stopwatchML = Stopwatch()..start();
 
     for (int i = 0; i < parts; i++) {
@@ -222,7 +222,7 @@ class FrameChecker{
       totalCarasDetectadas += lista.where((detectado) => detectado).length;
     }
 
-    // 3. Cálculos de Tiempo Total y Promedios
+    // Calculos de tiempo total y promedios
     final int tiempoTotalMs = tiempoExtraccionMs + tiempoMlMs;
     final double tiempoPorFrame = totalFrames > 0 ? (tiempoTotalMs / totalFrames) : 0.0;
     final double tasaDeteccion = totalFrames > 0 ? (totalCarasDetectadas / totalFrames) * 100 : 0.0;
@@ -230,7 +230,7 @@ class FrameChecker{
     
     developer.Timeline.finishSync();
 
-    // 4. Guardar en bench.csv
+    // Guardar en bench.csv
     final String videoNombre = videoFilePath.split('/').last;
     final String tecnologia = "Flutter ($parts Isolates)";
 
@@ -248,27 +248,27 @@ class FrameChecker{
     print("====================== RESULTADOS ======================");
     print("Frames Totales: $totalFrames");
     print("Caras Detectadas: $totalCarasDetectadas (${tasaDeteccion.toStringAsFixed(1)}%)");
-    print("Métricas guardadas exitosamente en bench.csv");
+    print("Metricas guardadas exitosamente en bench.csv");
     print("========================================================");
   }
 
-  /// Ejecuta el pipeline de inferencia para la prueba energética (Etapa 2.3):
-  /// Extrae frames en temp_frames/ sobrescribiendo cíclicamente los archivos (-y),
-  /// ejecuta inferencia FaceMesh en 8 isolates y cronometra de forma estricta (Extracción + ML = T_proc_s).
-  /// No se realiza ningún borrado inter-iteración para no penalizar la batería ni los FPS.
+  /// Ejecuta el pipeline de inferencia para la prueba energetica:
+  /// extrae frames en temp_frames/ sobrescribiendo los archivos (-y),
+  /// ejecuta inferencia FaceMesh en 8 isolates y cronometra (Extraccion + ML = T_proc_s).
+  /// No realiza borrado entre iteraciones para no alterar la medicion de bateria ni los FPS.
   Future<ProcessingResult> processVideoForEnergyTest(String videoFilePath) async {
-    print("[FrameChecker] Iniciando procesamiento para prueba energética: $videoFilePath");
+    print("[FrameChecker] Iniciando procesamiento para prueba energetica: $videoFilePath");
 
     final String baseDir = await getDownloadDirectory();
     final String tempFramesDir = '${baseDir}temp_frames/';
 
-    // 1. Extracción de frames con FFmpeg (sobrescritura continua -y)
+    // Extraccion de frames con FFmpeg (sobrescritura continua -y)
     final stopwatchExtraccion = Stopwatch()..start();
     var framesPaths = await extractFrames(videoFilePath, targetDirectory: tempFramesDir);
     stopwatchExtraccion.stop();
     final int tiempoExtraccionMs = stopwatchExtraccion.elapsedMilliseconds;
 
-    // 2. Inferencia ML en Isolate (cronometrada por separado)
+    // Inferencia ML en Isolates
     final int totalFrames = framesPaths.length;
     final List<Future<List<bool>>> futures = [];
     final rootIsolateToken = RootIsolateToken.instance!;
@@ -306,7 +306,7 @@ class FrameChecker{
       totalCaras += lista.where((d) => d).length;
     }
 
-    // 3. T_proc estricto: Extracción + ML (idéntico a la app original de devsetup)
+    // T_proc estricto: Extraccion + ML (mismo flujo que Base-Flutter)
     final int tiempoTotalMs = tiempoExtraccionMs + tiempoMlMs;
     final double tProcSeconds = tiempoTotalMs / 1000.0;
     final double fps = tProcSeconds > 0 ? (totalFrames / tProcSeconds) : 0.0;
@@ -314,11 +314,11 @@ class FrameChecker{
     print("====================== [FrameChecker] T_PROC ======================");
     print("Frames Totales:        $totalFrames");
     print("Caras Detectadas:      $totalCaras");
-    print("Tiempo Extracción:     $tiempoExtraccionMs ms (${(tiempoExtraccionMs / 1000.0).toStringAsFixed(3)} s)");
+    print("Tiempo Extraccion:     $tiempoExtraccionMs ms (${(tiempoExtraccionMs / 1000.0).toStringAsFixed(3)} s)");
     print("Tiempo ML:             $tiempoMlMs ms (${(tiempoMlMs / 1000.0).toStringAsFixed(3)} s)");
     print("T_proc Total (Ext+ML): $tiempoTotalMs ms (${tProcSeconds.toStringAsFixed(3)} s)");
     print("FPS Efectivo:          ${fps.toStringAsFixed(2)} FPS");
-    print("Modo de almacenamiento: Sobrescritura continua en temp_frames/ (sin borrado inter-iteración)");
+    print("Modo de almacenamiento: Sobrescritura continua en temp_frames/ (sin borrado inter-iteracion)");
     print("===================================================================");
 
     return ProcessingResult(
@@ -328,8 +328,8 @@ class FrameChecker{
     );
   }
 
-  /// Limpieza final de la carpeta temp_frames/ al concluir la totalidad de la prueba (Estado 4).
-  /// Se ejecuta después de registrar batt_end en el CSV para no impactar en las mediciones de consumo.
+  /// Limpieza final de temp_frames/ al concluir la prueba.
+  /// Se ejecuta despues de registrar batt_end en el CSV para no impactar en las mediciones de consumo.
   Future<void> cleanTempFrames() async {
     try {
       final String baseDir = await getDownloadDirectory();
@@ -337,7 +337,7 @@ class FrameChecker{
       if (await dir.exists()) {
         print("[FrameChecker] Limpieza final de temp_frames post-prueba...");
         await dir.delete(recursive: true);
-        print("[FrameChecker] temp_frames eliminado con éxito.");
+        print("[FrameChecker] temp_frames eliminado con exito.");
       }
     } catch (e) {
       print("[FrameChecker] Error al limpiar temp_frames en limpieza final: $e");
@@ -365,7 +365,7 @@ class FrameChecker{
 
       final String row = "$video,$tecnologia,$tiempoExtraccionMs,$tiempoMlMs,$tiempoTotalMs,$frames,$carasDetectadas,${framePorSegundo.toStringAsFixed(2)}\n";
       await csvFile.writeAsString(row, mode: FileMode.append, flush: true);
-      print("MÉTRICAS ESCRITAS EN DISCO EXITOSAMENTE");
+      print("METRICAS ESCRITAS EN DISCO EXITOSAMENTE");
     } catch (e) {
       print("ERROR AL ESCRIBIR EN DISCO: $e");
     }
@@ -383,7 +383,7 @@ class FrameChecker{
     print("Face Filter pass: ${faceFilterPassValues}");
     final endTime = DateTime.now(); // Captura el tiempo final
     final duration = endTime.difference(startTime); // Diferencia en tiempo
-    print("Duración: ${duration.inMilliseconds} ms");
+    print("Duracion: ${duration.inMilliseconds} ms");
     //_deleteFrames();
   }
 
@@ -461,14 +461,14 @@ class FrameChecker{
 
   Future<int> _getFramesNumber(String videoFilePath) async {
     List<String> ffProbeVideoInfo = await _getVideoInfo(videoFilePath);
-    // Busca la línea que contiene nb_frames
+    // Busca la linea que contiene nb_frames
     String? framesInfo = ffProbeVideoInfo.firstWhere(
       (line) => line.contains("nb_frames"),
       orElse: () => ""
     );
     print("framesInfo: $framesInfo");
     if (framesInfo.isEmpty || !framesInfo.contains("=")) {
-      throw Exception("No se encontró nb_frames en la info del video");
+      throw Exception("No se encontro nb_frames en la info del video");
     }
     String value = framesInfo.split("=")[1];
     if (value == "N/A") {

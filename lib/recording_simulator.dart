@@ -4,11 +4,11 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 
 class RecordingSimulator {
-  /// Inicializa la cámara frontal, graba durante [durationSeconds] (por defecto 60s)
-  /// reproduciendo fielmente la etapa de captura de la solución original (devsetup),
-  /// detiene el cronómetro de T_grab y luego libera la cámara y elimina el archivo temporal
-  /// fuera del cronómetro para continuar el flujo con el video pregrabado V_i.
-  /// Incluye reintentos automáticos ante eventuales fallos transitorios del HAL Camera2.
+  /// Inicializa la camara frontal, graba durante [durationSeconds] (por defecto 60s)
+  /// reproduciendo la etapa de captura de Base-Flutter, detiene el cronometro de T_grab
+  /// y luego libera la camara y elimina el archivo temporal fuera del cronometro
+  /// para continuar el flujo con el video pregrabado V_i.
+  /// Incluye reintentos automaticos ante fallos transitorios del HAL Camera2.
   static Future<double> simulate({
     int durationSeconds = 60,
     int maxAttempts = 3,
@@ -47,22 +47,22 @@ class RecordingSimulator {
 
         final double tGrabSeconds = stopwatch.elapsedMilliseconds / 1000.0;
         debugPrint(
-            '[RecordingSimulator] Grabación real completada y descartada (intento $attempt/$maxAttempts): T_grab_s = ${tGrabSeconds.toStringAsFixed(3)}s');
+            '[RecordingSimulator] Grabacion real completada y descartada (intento $attempt/$maxAttempts): T_grab_s = ${tGrabSeconds.toStringAsFixed(3)}s');
         return tGrabSeconds;
       } catch (e) {
         lastError = e;
         debugPrint(
-            '[RecordingSimulator] WARN: Error en intento de grabación $attempt/$maxAttempts: $e');
+            '[RecordingSimulator] WARN: Error en intento de grabacion $attempt/$maxAttempts: $e');
         if (attempt < maxAttempts) {
           await Future.delayed(const Duration(seconds: 2));
         }
       } finally {
-        // Se libera el hardware de la cámara y se elimina el archivo grabado fuera del cronómetro
+        // Se libera el hardware de la camara y se elimina el archivo grabado fuera del cronometro
         // para no afectar T_grab ni dejar el sensor encendido durante T_proc y T_transf
         try {
           await cameraController.dispose();
         } catch (e) {
-          debugPrint('[RecordingSimulator] Error al liberar cámara: $e');
+          debugPrint('[RecordingSimulator] Error al liberar camara: $e');
         }
 
         if (recordedFile != null) {
@@ -79,7 +79,7 @@ class RecordingSimulator {
     }
 
     throw Exception(
-      'Fallo en la etapa de grabación tras $maxAttempts intentos: $lastError',
+      'Fallo en la etapa de grabacion tras $maxAttempts intentos: $lastError',
     );
   }
 }

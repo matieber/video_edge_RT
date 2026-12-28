@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 class VideoTransferService {
-  /// Envía el archivo de video completo por HTTP POST a http://<serverIp>:8080/upload
+  /// Envia el archivo de video completo por HTTP POST a http://<serverIp>:8080/upload
   /// usando HttpClient nativo con control de backpressure TCP, cierre forzado de sockets
-  /// (sin reusar conexiones keep-alive inactivas) y reintentos automáticos ante micro-cortes Wi-Fi.
+  /// (sin reusar conexiones keep-alive inactivas) y reintentos automaticos ante micro-cortes Wi-Fi.
   static Future<double> uploadVideo({
     required String serverIp,
     required File videoFile,
@@ -77,12 +77,12 @@ class VideoTransferService {
         stopwatch.stop();
         lastError = e;
         debugPrint(
-            '[VideoTransferService] WARN: Falló intento $attempt/$maxAttempts tras ${(stopwatch.elapsedMilliseconds / 1000.0).toStringAsFixed(1)}s: $e');
+            '[VideoTransferService] WARN: Fallo intento $attempt/$maxAttempts tras ${(stopwatch.elapsedMilliseconds / 1000.0).toStringAsFixed(1)}s: $e');
 
         if (attempt < maxAttempts) {
           final int waitSec = backoffSeconds[(attempt - 1).clamp(0, backoffSeconds.length - 1)];
           debugPrint(
-              '[VideoTransferService] Reintentando transferencia en ${waitSec}s (reiniciando cronómetro T_transf)...');
+              '[VideoTransferService] Reintentando transferencia en ${waitSec}s (reiniciando cronometro T_transf)...');
           await Future.delayed(Duration(seconds: waitSec));
         }
       } finally {
@@ -92,7 +92,7 @@ class VideoTransferService {
     }
 
     throw Exception(
-      'No se pudo transferir $filename tras $maxAttempts intentos. Último error: $lastError',
+      'No se pudo transferir $filename tras $maxAttempts intentos. Ultimo error: $lastError',
     );
   }
 }

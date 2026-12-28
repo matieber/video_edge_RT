@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Mutex para evitar que un reintento pise el archivo mientras una conexión previa aún se está cerrando.
+// Mutex para evitar que un reintento pise el archivo mientras una conexion previa aun se esta cerrando.
 var uploadMu sync.Mutex
 
 // Directorio donde se guardan los archivos recibidos.
@@ -33,17 +33,17 @@ func main() {
 	http.HandleFunc("/upload", handleUpload)
 
 	addr := "0.0.0.0:8080"
-	fmt.Printf("Servidor de pruebas energéticas escuchando en %s\n", addr)
+	fmt.Printf("Servidor de pruebas energeticas escuchando en %s\n", addr)
 	fmt.Println("Endpoint: POST /upload")
-	fmt.Println("  - Enviar .mp4 → se guarda como", destVideo)
-	fmt.Println("  - Enviar .bin → se guarda como", destROI)
+	fmt.Println("  - Enviar .mp4 -> se guarda como", destVideo)
+	fmt.Println("  - Enviar .bin -> se guarda como", destROI)
 	fmt.Println()
 
 	log.Fatal(http.ListenAndServe(addr, nil))
 }
 
 // handleUpload recibe un body binario por POST y lo guarda en disco,
-// sobrescribiendo siempre el mismo archivo destino según el tipo detectado.
+// sobrescribiendo siempre el mismo archivo destino segun el tipo detectado.
 func handleUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Solo se acepta POST", http.StatusMethodNotAllowed)
@@ -74,9 +74,9 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Línea de auditoría en consola.
+	// Linea de auditoria en consola.
 	timestamp := time.Now().Format("2006-01-02 15:04:05.000")
-	fmt.Printf("[%s] Iteración recibida | Archivo sobrescrito: %s | Tamaño: %d bytes\n",
+	fmt.Printf("[%s] Iteracion recibida | Archivo sobrescrito: %s | Tamano: %d bytes\n",
 		timestamp, destFile, written)
 
 	w.Header().Set("Connection", "close")
@@ -84,13 +84,13 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "OK - %s (%d bytes)\n", destFile, written)
 }
 
-// detectDestination determina el nombre del archivo destino basándose en:
+// detectDestination determina el nombre del archivo destino basandose en:
 // 1. Header personalizado "X-Filename" enviado por el cliente.
 // 2. Query param "filename" (ej: /upload?filename=sesion_roi.bin).
 // 3. Content-Type del request.
 // Si no se puede determinar, se usa el destino de video por defecto.
 func detectDestination(r *http.Request) string {
-	// Opción 1: Header personalizado X-Filename.
+	// Header personalizado X-Filename.
 	if filename := r.Header.Get("X-Filename"); filename != "" {
 		if isBinFile(filename) {
 			return destROI
@@ -98,7 +98,7 @@ func detectDestination(r *http.Request) string {
 		return destVideo
 	}
 
-	// Opción 2: Query parameter "filename".
+	// Query parameter "filename".
 	if filename := r.URL.Query().Get("filename"); filename != "" {
 		if isBinFile(filename) {
 			return destROI
@@ -106,7 +106,7 @@ func detectDestination(r *http.Request) string {
 		return destVideo
 	}
 
-	// Opción 3: Content-Type.
+	// Content-Type.
 	contentType := r.Header.Get("Content-Type")
 	if strings.Contains(contentType, "octet-stream") || strings.Contains(contentType, "bin") {
 		return destROI

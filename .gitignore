@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Archivos locales de pruebas y borradores
+TestingEnergetico/
+server_go/uploads/*.bin
+server_go/uploads/*.mp4
+borrador_pruebas_consumo_energetico.*
+seccion_6_2_metodologia_energetica.md

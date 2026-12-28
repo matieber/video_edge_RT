@@ -41,9 +41,9 @@ class _CameraPageState extends State<CameraPage> {
 
   void _onTabTapped(int index) async {
     if (index == 1 && _currentIndex != 1) {
-      // Al entrar a la pestaña de prueba energética, pausamos el sensor de luz y liberamos
-      // la instancia de cámara del preview para que cada iteración del test inicialice
-      // y cierre su propia sesión de Camera2 de forma limpia.
+      // Al entrar a la pestana de prueba energetica, pausamos el sensor de luz y liberamos
+      // la instancia de camara del preview para que cada iteracion del test inicialice
+      // y cierre su propia sesion de Camera2 de forma limpia.
       stopListening();
       try {
         await _cameraController.dispose();

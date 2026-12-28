@@ -9,8 +9,7 @@ import 'recording_simulator.dart';
 import 'video_transfer_service.dart';
 import 'video_checker.dart';
 
-/// Pantalla Estado 1: Configuración Previa (Pre-Test)
-/// Se muestra en la pestaña central de CameraPage.
+/// Pantalla de configuracion previa para las pruebas energeticas de Base-Flutter.
 class EnergyTestPage extends StatefulWidget {
   const EnergyTestPage({super.key});
 
@@ -25,7 +24,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
 
   String? _statusMessage;
   bool _isStarting = false;
-  int _selectedIterations = 32; // 32 para prueba real de lab, 4 para prueba rápida de desarrollo
+  int _selectedIterations = 32; // 32 para ensayo completo, 1-4 para pruebas cortas
 
   @override
   void dispose() {
@@ -90,8 +89,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
     try {
       await _checkPermissions();
 
-      // Determinar qué videos se necesitan según la cantidad de iteraciones
-      // (por ejemplo: si son 3 iteraciones, solo se necesitan V1, V2 y V3)
+      // Determinar que videos se necesitan segun la cantidad de iteraciones
       final int neededVideosCount = _selectedIterations < 4 ? _selectedIterations : 4;
       final Map<String, File> videosMap = {};
       final List<String> missingVideos = [];
@@ -115,13 +113,13 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
         return;
       }
 
-      // Asegurar que la carpeta temporal de frames esté limpia antes de iniciar la prueba
+      // Asegurar que la carpeta temporal de frames este limpia antes de iniciar la prueba
       await FrameChecker().cleanTempFrames();
 
-      // 1. Consultar porcentaje entero de batería al sistema (batt_start)
+      // Consultar porcentaje entero inicial de bateria (batt_start)
       final int battStart = await _battery.batteryLevel;
 
-      // 2. Crear archivo CSV de salida y escribir encabezados
+      // Crear archivo CSV de salida y escribir encabezados
       final String dirPath = await _getStorageDirectory();
       final File csvFile = File('$dirPath/resultados_flutter.csv');
       if (await csvFile.exists()) {
@@ -133,17 +131,17 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
           'iteracion,video_id,T_grab_s,T_proc_s,T_transf_s,T_iter_s,frames_proc,fps,tam_transf_mb,vel_transf_mb,batt_start,batt_end,battLevelDrops\n';
       await csvFile.writeAsString(csvHeader, mode: FileMode.write, flush: true);
 
-      // 3. Activar FLAG_KEEP_SCREEN_ON
+      // Mantener pantalla encendida y CPU activa durante la corrida
       await WakelockPlus.enable();
 
-      // 4 & 5. Fijar brillo de pantalla al mínimo (0.01 = 1%)
+      // Fijar brillo de pantalla al minimo operativo (0.01 = 1%)
       await _screenBrightness.setScreenBrightness(0.01);
 
-      debugPrint('[TEST ENERGIA] Estado 2 activado. batt_start=$battStart, CSV=${csvFile.path}');
+      debugPrint('[TEST ENERGIA] Inicio de prueba. batt_start=$battStart, CSV=${csvFile.path}');
 
       if (!mounted) return;
 
-      // 6. Transición a la pantalla negra completa para ejecutar el bucle
+      // Abrir pantalla negra de ejecucion del bucle
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (context) => EnergyTestExecutionPage(
@@ -157,7 +155,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
         ),
       );
 
-      // Al regresar (cuando finalice la prueba o se cierre)
+      // Restaurar pantalla al regresar
       await _screenBrightness.resetScreenBrightness();
       await WakelockPlus.disable();
 
@@ -168,7 +166,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
         });
       }
     } catch (e) {
-      debugPrint('[TEST ENERGIA] Error en inicialización: $e');
+      debugPrint('[TEST ENERGIA] Error en inicializacion: $e');
       await _screenBrightness.resetScreenBrightness();
       await WakelockPlus.disable();
       if (mounted) {
@@ -196,7 +194,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Prueba de Consumo Energético',
+              'Prueba de Consumo Energetico',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 20,
@@ -205,7 +203,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Versión Flutter: Grabación simulada + Edge AI diferido + Transferencia HTTP.',
+              'Version Flutter: Grabacion simulada + Edge AI diferido + Transferencia HTTP.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
@@ -214,7 +212,7 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
               controller: _ipController,
               keyboardType: TextInputType.text,
               decoration: const InputDecoration(
-                labelText: 'Dirección IP del servidor Go',
+                labelText: 'Direccion IP del servidor Go',
                 helperText: 'Puerto fijo: 8080 (http://<IP>:8080/upload)',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.computer),
@@ -230,10 +228,10 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
               ),
               isExpanded: true,
               items: const [
-                DropdownMenuItem(value: 32, child: Text('32 (Prueba completa spec)')),
+                DropdownMenuItem(value: 32, child: Text('32 (Prueba completa)')),
                 DropdownMenuItem(value: 4, child: Text('4 (1 ciclo V1..V4)')),
-                DropdownMenuItem(value: 3, child: Text('3 (Prueba rápida V1..V3)')),
-                DropdownMenuItem(value: 1, child: Text('1 (Prueba mínima solo V1)')),
+                DropdownMenuItem(value: 3, child: Text('3 (Prueba rapida V1..V3)')),
+                DropdownMenuItem(value: 1, child: Text('1 (Prueba minima solo V1)')),
               ],
               onChanged: (val) {
                 if (val != null) {
@@ -272,8 +270,8 @@ class _EnergyTestPageState extends State<EnergyTestPage> {
   }
 }
 
-/// Estado 2, 3 y 4: Pantalla negra (#000000) con texto minimalista (#222222)
-/// y vista de resumen final al completar la iteración N.
+/// Pantalla negra de ejecucion (#000000) con indicador minimalista (#222222)
+/// y vista de resumen final al completar las iteraciones.
 class EnergyTestExecutionPage extends StatefulWidget {
   final String serverIp;
   final int battStart;
@@ -305,7 +303,7 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
   bool _isRunning = true;
   String? _errorMessage;
 
-  // Métricas finales (Estado 4)
+  // Metricas finales de bateria
   int _battEnd = 0;
   int _battLevelDrops = 0;
 
@@ -332,53 +330,43 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
           _currentIteration = k;
         });
 
-        // Secuencia cíclica: V1, V2, V3, V4, V1... => ((k - 1) % 4) + 1
+        // Secuencia ciclica: V1, V2, V3, V4, V1... => ((k - 1) % 4) + 1
         final int videoIndex = ((k - 1) % 4) + 1;
         final String videoId = 'V$videoIndex';
         final File videoFile = widget.videosMap[videoId]!;
 
         debugPrint('========================================================');
-        debugPrint('[TEST ENERGIA] Iteración $k/${widget.totalIterations} — Video: $videoId');
+        debugPrint('[TEST ENERGIA] Iteracion $k/${widget.totalIterations} - Video: $videoId');
         debugPrint('========================================================');
 
-        // -----------------------------------------------------------------
-        // ETAPA 1 — Grabación Real de 60s y Descarte (T_grab)
-        // -----------------------------------------------------------------
-        debugPrint('[TEST ENERGIA] [Iteración $k] Etapa 1: T_grab (grabación real 60s)...');
+        // Etapa 1: Grabacion real de 60s y descarte (T_grab)
+        debugPrint('[TEST ENERGIA] [Iteracion $k] Etapa 1: T_grab (grabacion real 60s)...');
         final double tGrab = await RecordingSimulator.simulate();
-        debugPrint('[TEST ENERGIA] [Iteración $k] T_grab_s = ${tGrab.toStringAsFixed(3)} s');
+        debugPrint('[TEST ENERGIA] [Iteracion $k] T_grab_s = ${tGrab.toStringAsFixed(3)} s');
 
-        // -----------------------------------------------------------------
-        // ETAPA 2 — Procesamiento en el Borde IA Diferido (T_proc)
-        // -----------------------------------------------------------------
-        debugPrint('[TEST ENERGIA] [Iteración $k] Etapa 2: T_proc (FaceMesh ML Kit)...');
+        // Etapa 2: Procesamiento offline con FFmpeg e Isolates (T_proc)
+        debugPrint('[TEST ENERGIA] [Iteracion $k] Etapa 2: T_proc (FaceMesh ML Kit)...');
         final ProcessingResult procResult =
             await _frameChecker.processVideoForEnergyTest(videoFile.path);
         final double tProc = procResult.tProcSeconds;
         final int framesProc = procResult.totalFrames;
         final double fps = procResult.fps;
         debugPrint(
-            '[TEST ENERGIA] [Iteración $k] T_proc_s = ${tProc.toStringAsFixed(3)} s, frames = $framesProc, fps = ${fps.toStringAsFixed(2)}');
+            '[TEST ENERGIA] [Iteracion $k] T_proc_s = ${tProc.toStringAsFixed(3)} s, frames = $framesProc, fps = ${fps.toStringAsFixed(2)}');
 
-        // -----------------------------------------------------------------
-        // ETAPA 3 — Transferencia al Servidor Go (T_transf)
-        // -----------------------------------------------------------------
-        debugPrint('[TEST ENERGIA] [Iteración $k] Etapa 3: T_transf HTTP POST...');
+        // Etapa 3: Transferencia al servidor Go (T_transf)
+        debugPrint('[TEST ENERGIA] [Iteracion $k] Etapa 3: T_transf HTTP POST...');
         final double tTransf = await VideoTransferService.uploadVideo(
           serverIp: widget.serverIp,
           videoFile: videoFile,
         );
-        debugPrint('[TEST ENERGIA] [Iteración $k] T_transf_s = ${tTransf.toStringAsFixed(3)} s');
+        debugPrint('[TEST ENERGIA] [Iteracion $k] T_transf_s = ${tTransf.toStringAsFixed(3)} s');
 
-        // -----------------------------------------------------------------
-        // TIEMPO TOTAL DE LA ITERACIÓN: T_iter = T_grab + T_proc + T_transf
-        // -----------------------------------------------------------------
+        // Tiempo total de la iteracion: T_iter = T_grab + T_proc + T_transf
         final double tIter = tGrab + tProc + tTransf;
-        debugPrint('[TEST ENERGIA] [Iteración $k] T_iter_s = ${tIter.toStringAsFixed(3)} s');
+        debugPrint('[TEST ENERGIA] [Iteracion $k] T_iter_s = ${tIter.toStringAsFixed(3)} s');
 
-        // -----------------------------------------------------------------
-        // GUARDADO INCREMENTAL EN CSV (Append + Flush)
-        // -----------------------------------------------------------------
+        // Guardado incremental en CSV (append + flush)
         final int videoSizeBytes = await videoFile.length();
         final double tamTransfMb = videoSizeBytes / (1024.0 * 1024.0);
         final double velTransfMb = tTransf > 0 ? (tamTransfMb / tTransf) : 0.0;
@@ -387,26 +375,24 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
           final String row =
               '$k,$videoId,${tGrab.toStringAsFixed(3)},${tProc.toStringAsFixed(3)},${tTransf.toStringAsFixed(3)},${tIter.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${tamTransfMb.toStringAsFixed(2)},${velTransfMb.toStringAsFixed(2)},${widget.battStart},-,-\n';
           await widget.csvFile.writeAsString(row, mode: FileMode.append, flush: true);
-          debugPrint('[TEST ENERGIA] [Iteración $k] Fila registrada en CSV (parcial).');
+          debugPrint('[TEST ENERGIA] [Iteracion $k] Fila registrada en CSV (parcial).');
         } else {
-          // ---------------------------------------------------------------
-          // ESTADO 4: Finalización en la última iteración
-          // ---------------------------------------------------------------
+          // Registro final de bateria en la ultima iteracion
           _battEnd = await _battery.batteryLevel;
           _battLevelDrops = widget.battStart - _battEnd;
 
           final String finalRow =
               '$k,$videoId,${tGrab.toStringAsFixed(3)},${tProc.toStringAsFixed(3)},${tTransf.toStringAsFixed(3)},${tIter.toStringAsFixed(3)},$framesProc,${fps.toStringAsFixed(2)},${tamTransfMb.toStringAsFixed(2)},${velTransfMb.toStringAsFixed(2)},${widget.battStart},$_battEnd,$_battLevelDrops\n';
           await widget.csvFile.writeAsString(finalRow, mode: FileMode.append, flush: true);
-          debugPrint('[TEST ENERGIA] [Iteración $k] Fila final registrada en CSV. batt_start=${widget.battStart}, batt_end=$_battEnd, battLevelDrops=$_battLevelDrops');
+          debugPrint('[TEST ENERGIA] [Iteracion $k] Fila final registrada en CSV. batt_start=${widget.battStart}, batt_end=$_battEnd, battLevelDrops=$_battLevelDrops');
         }
       }
 
-      // Limpieza final post-prueba: se eliminan los frames temporales habiendo ya registrado batt_end
-      // para dejar el almacenamiento limpio sin alterar las métricas de consumo de la prueba.
+      // Limpieza final post-prueba: se eliminan los frames temporales despues de registrar batt_end
+      // para dejar el almacenamiento limpio sin alterar las mediciones de consumo.
       await _frameChecker.cleanTempFrames();
 
-      // Restaurar brillo y finalizar Estado 3 -> Estado 4
+      // Restaurar brillo y liberar wakelock
       await _screenBrightness.resetScreenBrightness();
       await WakelockPlus.disable();
 
@@ -418,7 +404,7 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
     } catch (e, stack) {
       debugPrint('[TEST ENERGIA] ERROR FATAL EN BUCLE: $e\n$stack');
 
-      // Salvaguarda: registrar batt_end y battLevelDrops en la última iteración completada del CSV
+      // Salvaguarda: registrar batt_end y battLevelDrops en la ultima iteracion completada del CSV
       try {
         _battEnd = await _battery.batteryLevel;
         _battLevelDrops = widget.battStart - _battEnd;
@@ -456,13 +442,13 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_isRunning, // Solo permite salir si terminó o falló
+      canPop: !_isRunning, // Solo permite salir si termino o fallo
       child: Scaffold(
         backgroundColor: Colors.black, // #000000 absoluto
         body: Center(
           child: _isRunning
               ? Text(
-                  'Iteración $_currentIteration/${widget.totalIterations}',
+                  'Iteracion $_currentIteration/${widget.totalIterations}',
                   style: const TextStyle(
                     color: Color(0xFF222222), // Gris oscuro minimalista OLED
                     fontSize: 24,
@@ -476,7 +462,7 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
     );
   }
 
-  /// Estado 4: Vista de Resumen Final
+  /// Vista de resumen final
   Widget _buildSummaryView() {
     if (_errorMessage != null) {
       return Padding(
@@ -529,11 +515,11 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
             ),
             child: Column(
               children: [
-                _buildMetricRow('Batería inicial (batt_start):', '${widget.battStart}%'),
+                _buildMetricRow('Bateria inicial (batt_start):', '${widget.battStart}%'),
                 const Divider(color: Colors.white24),
-                _buildMetricRow('Batería final (batt_end):', '$_battEnd%'),
+                _buildMetricRow('Bateria final (batt_end):', '$_battEnd%'),
                 const Divider(color: Colors.white24),
-                _buildMetricRow('Caída de batería (battLevelDrops):', '$_battLevelDrops%', highlight: true),
+                _buildMetricRow('Caida de bateria (battLevelDrops):', '$_battLevelDrops%', highlight: true),
               ],
             ),
           ),
@@ -567,7 +553,7 @@ class _EnergyTestExecutionPageState extends State<EnergyTestExecutionPage> {
               backgroundColor: Colors.white24,
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
             ),
-            child: const Text('Volver a Configuración', style: TextStyle(color: Colors.white)),
+            child: const Text('Volver a Configuracion', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
