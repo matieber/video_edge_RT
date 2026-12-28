@@ -183,7 +183,7 @@ public class MainActivity extends FlutterActivity {
                     return;
                 }
 
-                // 2. Procesamiento ML con balanceo dinámico
+                // Procesamiento ML con balanceo dinamico
                 long tiempoMLInicio = System.currentTimeMillis();
                 List<Boolean> detecciones = procesarFramesEnParalelo(frames, numThreads);
                 long tiempoMLFin = System.currentTimeMillis();

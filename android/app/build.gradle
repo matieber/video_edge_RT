@@ -52,10 +52,10 @@ flutter {
 }
 
 dependencies {
-    // 1. Kotlin Estándar (Necesario)
+    // Kotlin estandar
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0"
 
-    // 2. ML Kit (Necesario para FaceMesh en Java)
+    // ML Kit para FaceMesh en Java
     implementation 'com.google.mlkit:face-mesh-detection:16.0.0-beta1'
     implementation 'com.google.mlkit:vision-common:17.3.0'
     implementation 'com.google.android.gms:play-services-tasks:18.0.2'
