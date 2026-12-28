@@ -22,7 +22,7 @@ public class BufferDeFrames {
         }
     }
 
-    // Nuevo metodo para el Consumidor: Extrae por lotes
+    // Extrae un lote de frames desde la cola compartida
     public List<FrameNativo> extraerLote(int tamanoLote) throws InterruptedException {
         List<FrameNativo> lote = new ArrayList<>();
         

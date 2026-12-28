@@ -29,7 +29,6 @@ public class PoolDeDetectores {
     public final AtomicInteger framesProcesados = new AtomicInteger(0);
     public final AtomicInteger framesCara = new AtomicInteger(0);
 
-    // Agregamos tamanoLote al constructor
     public PoolDeDetectores(int cantidadHilos, BufferDeFrames buffer, int tamanoLote) {
         this.buffer = buffer;
         this.cantidadHilos = cantidadHilos;
@@ -65,14 +64,14 @@ public class PoolDeDetectores {
         long tiempoBloqueado = 0;
         
         while (estaCorriendo) {
-            List<FrameNativo> lote = null; //Usamos una lista en lugar de un solo frame
+            List<FrameNativo> lote = null;
             try {
-                // Si el buffer esta vacio, el hilo duerme aca garantizando al menos 1 frame, o sacando el lote completo si hay acumulados
+                // Si el buffer esta vacio, el hilo bloquea hasta recibir al menos 1 frame o un lote completo
                 tiempoBloqueado = System.currentTimeMillis();
                 lote = buffer.extraerLote(tamanoLote);
                 tiempoBloqueado = System.currentTimeMillis() - tiempoBloqueado;
 
-                //Iteramos sobre todos los frames que sacamos de una sola vez
+                // Procesamiento del lote extraido
                 for (FrameNativo frameNativo : lote) {
                     tiempoConversion = System.currentTimeMillis();
                     InputImage imagen = InputImage.fromBitmap(frameNativo.bitmap, frameNativo.rotacion);
@@ -95,13 +94,13 @@ public class PoolDeDetectores {
                 }
 
             } catch (InterruptedException e) {
-                // Esto salta limpio cuando llamamos a shutdownNow() desde el hilo supervisor
+                // Interrupcion controlada al detener el pool desde el hilo de vaciado
                 Thread.currentThread().interrupt();
                 break;
             } catch (Exception e) {
                 Log.e("PoolDetectores", "Error de inferencia en hilo " + idHilo, e);
             } finally {
-                // iberamos la memoria de los bitmaps del lote para evitar un OOM
+                // Liberamos la memoria nativa de los bitmaps del lote para evitar OOM
                 if (lote != null) {
                     for (FrameNativo f : lote) {
                         if (f.bitmap != null && !f.bitmap.isRecycled()) {

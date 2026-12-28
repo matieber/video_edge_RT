@@ -61,13 +61,13 @@ class _CameraPageState extends State<CameraPage> {
     }
   }
 
-  // Nuevo Timer especifico para el test visual
+  // Temporizador visual para la cuenta regresiva de captura en vivo
   void _startLiveTimer() {
     if (_timer != null) {
       _timer!.cancel();
     }
     setState(() {
-      _countDownSeconds = 60; // Forzamos los 30 segundos
+      _countDownSeconds = 60;
     });
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -97,21 +97,19 @@ void _iniciarTestLive() async {
     await platform.invokeMethod('startBenchmark');
     await Future.delayed(const Duration(seconds: 60));
 
-    // Aca terminan los 30 seg. Mostramos cartel de vaciando.
+    // Fin de captura: mostrar indicador de vaciado del buffer
     setState(() {
       _isFlushing = true;
     });
 
-    // Dart se va a quedar clavado en esta linea HASTA que Java termine el buffer
+    // Espera a que la capa nativa vacie el buffer de frames y devuelva metricas
     final Map<dynamic, dynamic> stats = await platform.invokeMethod('stopBenchmark');
 
-    // Java termino, sacamos los carteles
     setState(() {
       _isRecording = false;
       _isFlushing = false;
     });
 
-    // Extraemos TODAS las nuevas metricas
     TestRunner runner = TestRunner();
     await runner.procesarResultadosNativos(
         context, 
@@ -163,9 +161,7 @@ return Center(
                   height: screenSize.height * 0.65,
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.blue, width: 4),
-                    // Sacamos el borderRadius de aca, el ClipOval hace el trabajo
                   ),
-                  // Volvemos a usar TU clipper original que estaba perfecto
                   child: ClipOval(
                     clipper: clipper, 
                     child: const NativeCameraWidget(),
@@ -174,7 +170,7 @@ return Center(
             ),
           ),
           
-          // --- Cartel de Vaciado Superpuesto ---
+          // Indicador superpuesto durante el vaciado del buffer
           if (_isFlushing)
             Container(
               color: Colors.black.withOpacity(0.7),
@@ -193,10 +189,9 @@ return Center(
                 ),
               ),
             ),
-          // ------------------------------------
 
           Row(
-            mainAxisAlignment: MainAxisAlignment.center, // Centrado
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
             Padding(
               padding: const EdgeInsets.all(25),
@@ -262,13 +257,13 @@ return Center(
         },
       ),
       const SizedBox(height: 50),
-      const Text("Configuración de Benchmark",
+      const Text("Configuracion de Benchmark",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 20),
       const Padding(
         padding: EdgeInsets.all(20.0),
         child: Text(
-          "El test nativo en vivo ahora se ejecuta desde la pestaña 'Record' (botón rojo) para previsualizar la cámara nativa en tiempo real.",
+          "El test nativo en vivo se ejecuta desde la pestana 'Record' (boton rojo) para previsualizar la camara nativa en tiempo real.",
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey),
         ),
@@ -333,7 +328,7 @@ return Center(
   }
 
   _initCamera() async {
-    // Ya no inicializamos la camara de Dart, Java se encarga de todo.
+    // La inicializacion de camara se delega a la vista nativa en Android
     setState(() {
       _isLoading = false;
     });
