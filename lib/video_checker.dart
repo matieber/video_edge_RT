@@ -197,7 +197,7 @@ class FrameChecker{
     await Future.wait(futures); // Espera a todos los isolates
     final endTime = DateTime.now(); // Captura el tiempo final
     final duration = endTime.difference(startTime); // Diferencia en tiempo
-    print("Duración: ${duration.inMilliseconds} ms");
+    print("Duracion: ${duration.inMilliseconds} ms");
 
   }
 
@@ -213,7 +213,7 @@ class FrameChecker{
     print("Face Filter pass: ${faceFilterPassValues}");
     final endTime = DateTime.now(); // Captura el tiempo final
     final duration = endTime.difference(startTime); // Diferencia en tiempo
-    print("Duración: ${duration.inMilliseconds} ms");
+    print("Duracion: ${duration.inMilliseconds} ms");
     //_deleteFrames();
   }
 

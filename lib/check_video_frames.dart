@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-// Retorna una ventana deslizante (de tamaño n) basada en los datos de seq
+// Retorna una ventana deslizante (de tamano n) basada en los datos de seq
 Iterable<List<T>> rollingWindow<T>(List<T> seq, int n) sync* {
   Iterator<T> it = seq.iterator;
   Queue<T> result = Queue();
@@ -26,7 +26,7 @@ double countGoodFramesPercent(List<bool> seq) {
   return count / seq.length;
 }
 
-// Verifica si la ventana contiene un máximo de elementos 'false' consecutivos permitidos
+// Verifica si la ventana contiene un maximo de elementos 'false' consecutivos permitidos
 bool checkConsecutiveFrames(List<bool> w, int consecutiveSubsetMaxSize) {
   for (var subset in rollingWindow(w, consecutiveSubsetMaxSize + 1)) {
     int count = subset.where((item) => !item).length;
@@ -37,7 +37,7 @@ bool checkConsecutiveFrames(List<bool> w, int consecutiveSubsetMaxSize) {
   return true;
 }
 
-// Retorna el total de ventanas generadas y el total de ventanas correctas según el criterio establecido
+// Retorna el total de ventanas generadas y el total de ventanas correctas segun el criterio establecido
 Map<String, int> analizeStream(List<bool> seq,
     {int slidingSize = 5, double minGoodFramesPercent = 0.6, int consecutiveSubsetMaxSize = 1}) {
   int total = 1 + seq.length - slidingSize;
@@ -56,7 +56,7 @@ Map<String, int> analizeStream(List<bool> seq,
   return {'total': total, 'goodOnes': goodOnes};
 }
 
-// Retorna las subsecuencias a partir de seq de tamaño n con un solapamiento especificado
+// Retorna las subsecuencias a partir de seq de tamano n con un solapamiento especificado
 Iterable<List<T>> rollingWindowV2<T>(List<T> seq, int n, int overlap) sync* {
   if (n <= overlap) {
     throw ArgumentError("Wrong arguments");
@@ -79,7 +79,7 @@ Iterable<List<T>> rollingWindowV2<T>(List<T> seq, int n, int overlap) sync* {
   }
 }
 
-// Analiza la secuencia con soporte para el parámetro de solapamiento
+// Analiza la secuencia con soporte para el parametro de solapamiento
 Map<String, int> analizeStreamV2(List<bool> seq,
     {int slidingSize = 5, double minGoodFramesPercent = 0.6, int consecutiveSubsetMaxSize = 1, int overlap = 3}) {
   int total = 0;
