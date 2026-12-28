@@ -60,13 +60,13 @@ class _CameraPageState extends State<CameraPage> {
     }
   }
 
-  // Nuevo Timer especifico para el test visual
+  // Temporizador visual para la captura en vivo
   void _startLiveTimer() {
     if (_timer != null) {
       _timer!.cancel();
     }
     setState(() {
-      _countDownSeconds = 30; // Forzamos los 30 segundos
+      _countDownSeconds = 30;
     });
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -90,27 +90,27 @@ void _iniciarTestLive() async {
       _isRecording = true;
     });
 
-    _startLiveTimer(); // Arranca timer UI de 30s
+    _startLiveTimer();
 
-    // 1. Le decimos a Java que empiece a contar
+    // Inicia el conteo en la capa nativa
     await platform.invokeMethod('startBenchmark');
 
-    // 2. Dart espera 30 s
+    // Ventana de captura de 30 s
     await Future.delayed(const Duration(seconds: 30));
 
-    // 3. Le decimos a Java que pare y nos devuelva los resultados
+    // Detiene la captura nativa y recupera metricas
     final Map<dynamic, dynamic> stats = await platform.invokeMethod('stopBenchmark');
 
     int hardwareTotales = (stats['hardwareTotales'] ?? 0 as num).toInt();
     int procesados = (stats['procesados'] ?? 0 as num).toInt();
 
-    // 4. Mandamos los datos al TestRunner. Ahora le pasamos la verdad absoluta
+    // Registra los resultados en CSV
     TestRunner runner = TestRunner();
     await runner.procesarResultadosNativos(
         context, 
         30, 
-        hardwareTotales, // Total de fotos sacadas por el sensor
-        procesados       // Total de fotos digeridas por el modelo
+        hardwareTotales, // Total de frames entregados por el sensor
+        procesados       // Total de frames procesados por el modelo
     );
   }
 
@@ -143,13 +143,13 @@ void _iniciarTestLive() async {
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          // Centramos el óvalo un poco más arriba para que no choque con los botones
+          // Centramos el ovalo por encima de los botones de control
           Align(
             alignment: Alignment.topCenter,
             child: Padding(
               padding: const EdgeInsets.only(top: 50.0),
               child: Container(
-                  // Le ponemos un límite estricto de tamaño
+                  // Limite de tamano relativo a la pantalla
                   width: screenSize.width * 0.9,
                   height: screenSize.height * 0.65,
                   decoration: BoxDecoration(
@@ -225,13 +225,13 @@ void _iniciarTestLive() async {
         },
       ),
       const SizedBox(height: 50),
-      const Text("Configuración de Benchmark",
+      const Text("Configuracion de Benchmark",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 20),
       const Padding(
         padding: EdgeInsets.all(20.0),
         child: Text(
-          "El test nativo en vivo ahora se ejecuta desde la pestaña 'Record' (botón rojo) para previsualizar la cámara nativa en tiempo real.",
+          "El test nativo en vivo se ejecuta desde la pestana 'Record' (boton rojo) para previsualizar la camara nativa en tiempo real.",
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey),
         ),
@@ -296,7 +296,7 @@ void _iniciarTestLive() async {
   }
 
   _initCamera() async {
-    // Ya no inicializamos la camara de Dart, Java se encarga de todo.
+    // La inicializacion de camara se delega a la vista nativa en Android
     setState(() {
       _isLoading = false;
     });

@@ -5,7 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 class TestRunner {
   final String rutaCsvLive = "/storage/emulated/0/Download/dataset/resultados_live.csv";
 
-  // Esta funcion ya no procesa imagenes, solo recibe los resultados de Java y los guarda
+  // Recibe los resultados desde Java y los persiste en CSV
 Future<void> procesarResultadosNativos(BuildContext context, int duracion, int hardwareTotales, int procesados) async {
     
     int descartados = hardwareTotales - procesados;
